@@ -32,6 +32,8 @@ const has = (bytes: Uint8Array, sequence: number[]) => bytes.some((_, i) => sequ
 const receipt: ReceiptSettings = {
   headerLines: ["Moi Avenue, Nairobi"],
   footerLines: ["Thank you for shopping with us."],
+  paymentLine: null,
+  contactLine: null,
   show: ["cashier"],
   paperSize: "58mm",
   returnWindowDays: 7,
@@ -150,6 +152,39 @@ test("a bill prints as a customer's and a cashier's copy, both marked not paid",
     expect(text).toContain(copyFor === "customer" ? "CUSTOMER COPY" : "CASHIER COPY");
     expect(text).toContain("BILL - NOT PAID");
   }
+});
+
+test("the payment number prints large and bold under the shop; the contact line boxed above the thanks, on every copy and the bill", () => {
+  const numbers = { ...sale, receipt: { ...receipt, paymentLine: "POCHI : 0700642433", contactLine: "Cell :0717009981/ 0717801260" } } as Sale;
+  const boldLarge = [0x1b, 0x45, 0x01, 0x1d, 0x21, 0x11];
+  const cases = [{ copyFor: "customer" }, { copyFor: "cashier" }, { bill: true, copyFor: "customer" }, { bill: true, copyFor: "cashier" }] as const;
+  for (const paperSize of ["58mm", "80mm"] as const) {
+    for (const options of cases) {
+      const bytes = receiptBytes({ ...numbers, receipt: { ...numbers.receipt, paperSize } }, options);
+      const lines = printed(bytes);
+      const trimmed = lines.map((l) => l.trim());
+      const width = paperSize === "58mm" ? 32 : 48;
+      for (const line of lines) expect(line.length).toBeLessThanOrEqual(width);
+      // Under the shop's name and header, before the receipt details.
+      const pochi = trimmed.findIndex((l) => l.includes("0700642433"));
+      expect(pochi).toBeGreaterThan(trimmed.indexOf("Moi Avenue, Nairobi"));
+      expect(pochi).toBeLessThan(trimmed.indexOf("Liquor licence No. NCC/123"));
+      expect(lines.join(" ")).toContain("POCHI :");
+      expect(has(bytes, boldLarge)).toBe(true);
+      // Boxed, near the bottom, above the thank-you line (customer) or the signature (cashier).
+      const box = lines.findIndex((l) => l.includes("Cell :0717009981/ 0717801260"));
+      expect(lines[box]).toMatch(/^\| +Cell :0717009981\/ 0717801260 +\|$/);
+      expect(lines[box - 1]).toBe(`+${"-".repeat(width - 2)}+`);
+      expect(lines[box + 1]).toBe(`+${"-".repeat(width - 2)}+`);
+      expect(box).toBeGreaterThan(trimmed.findIndex((l) => l.startsWith("TOTAL")));
+      const after = trimmed.findIndex((l) => l === "THANK YOU - CHEERS!" || l.startsWith("Cashier sign:"));
+      if (after >= 0) expect(box).toBeLessThan(after);
+    }
+  }
+  // Blank settings print neither.
+  const text = printed(receiptBytes(sale, { copyFor: "customer" })).join("\n");
+  expect(text).not.toContain("POCHI");
+  expect(text).not.toContain("+---");
 });
 
 test("a receipt never opens the cash drawer by itself", () => {

@@ -143,6 +143,10 @@ export interface Sale {
 export interface ReceiptSettings {
   headerLines: string[];
   footerLines: string[];
+  /** Large and bold under the shop name, e.g. "POCHI : 0700642433"; null = hidden. */
+  paymentLine: string | null;
+  /** In a box above the thank-you line, e.g. "Cell :0717009981/ 0717801260"; null = hidden. */
+  contactLine: string | null;
   show: ("logo" | "cashier" | "customer" | "return_policy" | "loyalty")[];
   paperSize: "58mm" | "80mm" | "a4";
   /** For the return-policy line. */
@@ -184,7 +188,7 @@ export interface PublicReceipt {
     lineTotalCents: number;
   }[];
   tenders: { method: TenderMethod; amountCents: number; tenderedCents: number | null; changeCents: number | null }[];
-  receipt: { headerLines: string[]; footerLines: string[]; licenceLines: string[]; logo: string | null; returnPolicyDays: number | null };
+  receipt: { headerLines: string[]; footerLines: string[]; licenceLines: string[]; paymentLine: string | null; contactLine: string | null; logo: string | null; returnPolicyDays: number | null };
 }
 
 export interface ReturnPayload {

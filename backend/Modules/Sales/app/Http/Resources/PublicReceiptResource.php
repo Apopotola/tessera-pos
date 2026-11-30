@@ -61,6 +61,8 @@ class PublicReceiptResource extends JsonResource
                 'headerLines' => $receipt['headerLines'],
                 'footerLines' => $receipt['footerLines'],
                 'licenceLines' => $receipt['licenceLines'],
+                'paymentLine' => $receipt['paymentLine'],
+                'contactLine' => $receipt['contactLine'],
                 'logo' => $show('logo') ? $receipt['logo'] : null,
                 'returnPolicyDays' => $show('return_policy') ? $receipt['returnWindowDays'] : null,
             ],

@@ -99,7 +99,11 @@ final class SettingsRegistry
 
             // ------------------------------------------------------------------ Receipts
             'receipts.header_lines' => self::f('receipts', 'Receipt header', 'lines', null, 'O', max: 3, help: 'Up to 3 lines under the business name.'),
+            'receipts.payment_line' => self::f('receipts', 'Payment number line', 'text', null, 'O', max: 40,
+                help: 'Printed large and bold under the shop name, e.g. POCHI : 0700642433 or PAYBILL 123456. Leave blank to hide.'),
             'receipts.footer_lines' => self::f('receipts', 'Receipt footer', 'lines', 'Thank you for shopping with us.', 'O', max: 3),
+            'receipts.contact_line' => self::f('receipts', 'Contact line', 'text', null, 'O', max: 60,
+                help: 'Printed in a box above the thank-you line, e.g. Cell :0717009981/ 0717801260. Leave blank to hide.'),
             'receipts.show' => self::f('receipts', 'Show on receipt', 'multiselect', ['logo', 'cashier'], 'O',
                 options: ['logo' => 'Logo', 'cashier' => 'Cashier name', 'customer' => 'Customer name', 'return_policy' => 'Return policy', 'loyalty' => 'Loyalty points'],
                 help: 'Loyalty points arrive with loyalty.'),

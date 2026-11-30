@@ -105,6 +105,24 @@ class SettingsTest extends InventoryTestCase
         $this->change($this->owner, 'nope.nothing', true)->assertUnprocessable();
     }
 
+    public function test_the_owner_sets_the_receipt_payment_and_contact_lines_and_blank_hides_them(): void
+    {
+        $fields = collect($this->actingAs($this->owner)->getJson('/api/v1/settings/schema?scope=business&scopeId=0')->assertOk()->json('data.sections'))
+            ->flatMap(fn ($s) => $s['fields'])->keyBy('key');
+        $this->assertSame('text', $fields['receipts.payment_line']['type']);
+        $this->assertSame('text', $fields['receipts.contact_line']['type']);
+
+        $this->change($this->owner, 'receipts.payment_line', '  POCHI : 0700000000 ')->assertOk()->assertJsonPath('data.value', 'POCHI : 0700000000');
+        $this->change($this->owner, 'receipts.contact_line', 'Cell :0711000000/ 0722000000')->assertOk();
+        $this->change($this->owner, 'receipts.contact_line', str_repeat('9', 61))->assertUnprocessable()->assertJsonValidationErrors(['value']);
+        $this->change($this->manager, 'receipts.payment_line', 'POCHI : 0799999999')->assertForbidden();
+        $this->assertSame('Cell :0711000000/ 0722000000', $this->settings()->get('receipts.contact_line', $this->main->id));
+
+        $this->change($this->owner, 'receipts.payment_line', '')->assertOk();
+        $this->assertEmpty($this->settings()->get('receipts.payment_line', $this->main->id));
+        $this->change($this->owner, 'receipts.header_lines', '')->assertOk();
+    }
+
     public function test_settings_for_unfinished_features_are_hidden_and_cannot_be_changed(): void
     {
         $fields = collect($this->actingAs($this->owner)->getJson('/api/v1/settings/schema?scope=business&scopeId=0')->assertOk()->json('data.sections'))

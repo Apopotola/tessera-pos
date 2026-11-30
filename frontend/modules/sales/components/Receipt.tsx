@@ -52,6 +52,7 @@ export default function Receipt({ sale, copy = false, bill = false, copyFor, lin
         {receipt.headerLines.map((line, i) => (
           <div key={i}>{line}</div>
         ))}
+        {receipt.paymentLine && <div className={classes.payment}>{receipt.paymentLine}</div>}
         {(receipt.licenceLines ?? []).map((line) => (
           <div key={line}>{line}</div>
         ))}
@@ -202,13 +203,17 @@ export default function Receipt({ sale, copy = false, bill = false, copyFor, lin
         )}
         {link && !bill && !cashierCopy && !sale.etims?.qrPayload && <div>Scan for your receipt online</div>}
         {cashierCopy ? (
-          <div className={classes.signature}>Cashier sign</div>
+          <>
+            {receipt.contactLine && <div className={classes.contact}>{receipt.contactLine}</div>}
+            <div className={classes.signature}>Cashier sign</div>
+          </>
         ) : (
           <>
             {receipt.footerLines.map((line, i) => (
               <div key={i}>{line}</div>
             ))}
             {!bill && show("return_policy") && <div>Sealed bottles can be returned within {receipt.returnWindowDays} days with this receipt.</div>}
+            {receipt.contactLine && <div className={classes.contact}>{receipt.contactLine}</div>}
             {!bill && <div className={classes.thanks}>Thank you · Cheers!</div>}
           </>
         )}

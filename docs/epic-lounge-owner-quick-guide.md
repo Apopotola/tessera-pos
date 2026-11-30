@@ -66,7 +66,7 @@ The full instructions for every screen are in the **Epic Lounge User Guide**.
 | **Give a customer a tab (credit)** | *Customers* → register the customer → set a credit limit. Only if customer credit is switched on. |
 | **Find a sale** | *Sales & Shifts → Sales*: search by receipt number, date, cashier or customer. |
 | **See who did something** | *Administration → Audit log*: filter by person, date or action. |
-| **Change what is on the receipt** | *Administration → Settings → Receipts*: header and footer lines. |
+| **Change what is on the receipt** | *Administration → Settings → Receipts*: header and footer lines, the *Payment number line* (your Pochi la Biashara, printed large under the shop name) and the *Contact line* (your phone numbers, boxed at the bottom). Leave a line blank to hide it. |
 
 ## Who does what at the lounge
 

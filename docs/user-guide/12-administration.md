@@ -62,7 +62,7 @@ The **Industry preset** fills in sensible starting values for a type of shop (he
 | --- | --- |
 | **Business** | Legal name, address, phone, email, KRA PIN, VAT registration, financial year, currency. Printed on receipts and invoices. |
 | **Branding** | The shop name shown in the system, logo, colours, and the sign-in page's picture and welcome text. |
-| **Receipts** | Header and footer lines, what is shown (logo, cashier's name…), paper size, when to print, the invoice number prefix. |
+| **Receipts** | Header and footer lines, the payment number line (e.g. `POCHI : 0700642433`, printed large under the shop name) and the contact line (e.g. `Cell :0717009981/ 0717801260`, boxed above the thank-you line) — each hidden when left blank — what is shown (logo, cashier's name…), paper size, when to print, the invoice number prefix. |
 | **Sales screen** | How the till looks and works: product tiles, favourites on the first screen, quick buttons, payment buttons and their order, the age check, licensed hours. |
 | **Products and stock** | Selling by the tot, the licensed-hours lock, the default low-stock level, whether stock may go below zero. |
 | **Payments** | Which payment methods are accepted, cash rounding, sales on account, the M-PESA till or paybill number. |

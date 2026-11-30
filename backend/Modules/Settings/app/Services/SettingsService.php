@@ -132,7 +132,8 @@ class SettingsService
             } else {
                 Setting::query()->updateOrCreate(
                     ['key' => $key, 'scope' => $scope, 'scope_id' => $scopeId],
-                    ['value' => $this->encode($def, $value), 'updated_by' => $user->id, 'updated_at' => now()],
+                    // A cleared text field is kept as '' (the column is NOT NULL); it reads back as blank.
+                    ['value' => $this->encode($def, $value) ?? '', 'updated_by' => $user->id, 'updated_at' => now()],
                 );
             }
 

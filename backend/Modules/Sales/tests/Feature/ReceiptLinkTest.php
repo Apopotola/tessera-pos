@@ -106,6 +106,30 @@ class ReceiptLinkTest extends InventoryTestCase
         $this->visitor()->getJson("/api/v1/sales/public/receipts/{$token}")->assertOk()->assertJsonPath('data.cashier', null);
     }
 
+    public function test_the_payment_and_contact_lines_print_on_till_receipts_and_the_shared_receipt(): void
+    {
+        $this->till()->getJson("/api/v1/sales/till/sales/{$this->sale['number']}")->assertOk()
+            ->assertJsonPath('data.receipt.paymentLine', null)->assertJsonPath('data.receipt.contactLine', null);
+
+        $settings = app(SettingsService::class);
+        $settings->set($this->owner, 'receipts.payment_line', 'business', 0, 'POCHI : 0700000000');
+        $settings->set($this->owner, 'receipts.contact_line', 'business', 0, 'Cell :0711000000/ 0722000000');
+
+        $this->till()->getJson("/api/v1/sales/till/sales/{$this->sale['number']}")->assertOk()
+            ->assertJsonPath('data.receipt.paymentLine', 'POCHI : 0700000000')
+            ->assertJsonPath('data.receipt.contactLine', 'Cell :0711000000/ 0722000000');
+        $token = $this->share();
+        $this->visitor()->getJson("/api/v1/sales/public/receipts/{$token}")->assertOk()
+            ->assertJsonPath('data.receipt.paymentLine', 'POCHI : 0700000000')
+            ->assertJsonPath('data.receipt.contactLine', 'Cell :0711000000/ 0722000000');
+
+        // Left blank, the line is hidden again.
+        $settings->set($this->owner, 'receipts.payment_line', 'business', 0, '');
+        $this->till()->getJson("/api/v1/sales/till/sales/{$this->sale['number']}")->assertOk()
+            ->assertJsonPath('data.receipt.paymentLine', null)
+            ->assertJsonPath('data.receipt.contactLine', 'Cell :0711000000/ 0722000000');
+    }
+
     public function test_wrong_tokens_are_refused_and_guessing_is_rate_limited(): void
     {
         $this->visitor()->getJson('/api/v1/sales/public/receipts/'.str_repeat('a', 48))->assertNotFound();

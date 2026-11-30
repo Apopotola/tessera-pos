@@ -130,6 +130,17 @@ export class EscPos {
     return this.lines(columns(left, right, this.width, indent));
   }
 
+  /** Text centred in a box drawn the full width of the paper. */
+  box(value: string): this {
+    const inner = this.width - 4;
+    const edge = `+${"-".repeat(this.width - 2)}+`;
+    const rows = wrap(value, inner).map((row) => {
+      const left = Math.floor((inner - row.length) / 2);
+      return `| ${" ".repeat(left)}${row}${" ".repeat(inner - row.length - left)} |`;
+    });
+    return this.lines([edge, ...rows, edge]);
+  }
+
   rule(char = "-"): this {
     return this.line(char.repeat(this.width));
   }

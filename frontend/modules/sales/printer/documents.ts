@@ -31,7 +31,13 @@ function header(p: EscPos, business: string, branch: string, receipt: ReceiptSet
   p.bold(true).large(true).paragraph(business, true).large(false).bold(false);
   p.paragraph(branch);
   receipt.headerLines.forEach((line) => p.paragraph(line));
+  if (receipt.paymentLine) p.bold(true).large(true).paragraph(receipt.paymentLine, true).large(false).bold(false);
   (receipt.licenceLines ?? []).forEach((line) => p.paragraph(line));
+}
+
+/** The shop's contact numbers in a box, above the thank-you line (Settings → Receipts → Contact line). */
+function contact(p: EscPos, receipt: ReceiptSettings): void {
+  if (receipt.contactLine) p.align("left").box(receipt.contactLine).align("center");
 }
 
 /** After each sale the till prints one receipt for the customer and one the cashier keeps. */
@@ -115,10 +121,12 @@ export function receiptBytes(sale: Sale, options: ReceiptPrintOptions = {}): Uin
     p.line("Scan for your receipt online");
   }
   if (cashierCopy) {
+    contact(p, receipt);
     p.feed(2).align("left").line(`Cashier sign: ${"_".repeat(p.width - 14)}`).align("center");
   } else {
     receipt.footerLines.forEach((line) => p.paragraph(line));
     if (!bill && show("return_policy")) p.paragraph(`Sealed bottles can be returned within ${receipt.returnWindowDays} days with this receipt.`);
+    contact(p, receipt);
     if (!bill) p.feed(1).bold(true).line("THANK YOU - CHEERS!").bold(false);
   }
   p.line("* ~ * ~ * ~ * ~ *");

@@ -209,6 +209,9 @@ class TillPolicy
         return [
             'headerLines' => $this->lines($get('receipts.header_lines')),
             'footerLines' => $this->lines($get('receipts.footer_lines')),
+            // Blank hides the line.
+            'paymentLine' => $get('receipts.payment_line') ?: null,
+            'contactLine' => $get('receipts.contact_line') ?: null,
             'show' => array_values((array) $get('receipts.show')),
             'paperSize' => $get('receipts.paper_size'),
             'returnWindowDays' => (int) config('sales.return_window_days', 7),

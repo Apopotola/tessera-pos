@@ -37,7 +37,11 @@ export default function PublicReceipt({ token }: { token: string }) {
                   )}
                   <div className={classes.shop}>{sale.business.name}</div>
                   <div>{sale.branch.name}</div>
-                  {[...sale.receipt.headerLines, ...sale.receipt.licenceLines].map((line, i) => (
+                  {sale.receipt.headerLines.map((line, i) => (
+                    <div key={i}>{line}</div>
+                  ))}
+                  {sale.receipt.paymentLine && <div className={classes.payment}>{sale.receipt.paymentLine}</div>}
+                  {sale.receipt.licenceLines.map((line, i) => (
                     <div key={i}>{line}</div>
                   ))}
                   {sale.business.kraPin && <div>PIN: {sale.business.kraPin}</div>}
@@ -101,6 +105,7 @@ export default function PublicReceipt({ token }: { token: string }) {
                     <div key={i}>{line}</div>
                   ))}
                   {sale.receipt.returnPolicyDays != null && <div>Sealed bottles can be returned within {sale.receipt.returnPolicyDays} days with this receipt.</div>}
+                  {sale.receipt.contactLine && <div className={classes.contact}>{sale.receipt.contactLine}</div>}
                 </div>
               </div>
               <Button variant="white" leftSection={<IconPrinter size={18} />} onClick={() => window.print()}>
