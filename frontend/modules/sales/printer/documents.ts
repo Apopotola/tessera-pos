@@ -37,7 +37,7 @@ function header(p: EscPos, business: string, branch: string, receipt: ReceiptSet
 
 /** The shop's contact numbers in a box, above the thank-you line (Settings → Receipts → Contact line). */
 function contact(p: EscPos, receipt: ReceiptSettings): void {
-  if (receipt.contactLine) p.align("left").box(receipt.contactLine).align("center");
+  if (receipt.contactLine) p.align("left").bold(true).box(receipt.contactLine).bold(false).align("center");
 }
 
 /** After each sale the till prints one receipt for the customer and one the cashier keeps. */

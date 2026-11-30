@@ -176,6 +176,11 @@ test("the payment number prints large and bold under the shop; the contact line 
       expect(lines[box]).toMatch(/^\| +Cell :0717009981\/ 0717801260 +\|$/);
       expect(lines[box - 1]).toBe(`+${"-".repeat(width - 2)}+`);
       expect(lines[box + 1]).toBe(`+${"-".repeat(width - 2)}+`);
+      // Both lines print bold: bold on right before each, off right after.
+      const text = (s: string) => [...s].map((c) => c.charCodeAt(0));
+      expect(has(bytes, [...boldLarge, ...text("POCHI :")])).toBe(true);
+      expect(has(bytes, [0x1b, 0x45, 0x01, ...text(`+${"-".repeat(width - 2)}+\n| `)])).toBe(true);
+      expect(has(bytes, [...text(`+${"-".repeat(width - 2)}+\n`), 0x1b, 0x45, 0x00])).toBe(true);
       expect(box).toBeGreaterThan(trimmed.findIndex((l) => l.startsWith("TOTAL")));
       const after = trimmed.findIndex((l) => l === "THANK YOU - CHEERS!" || l.startsWith("Cashier sign:"));
       if (after >= 0) expect(box).toBeLessThan(after);
