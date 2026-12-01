@@ -1,0 +1,133 @@
+# Production deploy (pos.tesseratech.co.ke): after CI passes on main, build the image on GitHub,
+# push it to GitHub's registry (ghcr.io), then on the VPS: back up the database, switch the app
+# container to the new image, and wait until it is healthy (rolling back the image if it is not).
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   VPS_HOST     server IP or host name that answers SSH
+#   VPS_USER     SSH user that can run docker (e.g. root)
+#   VPS_SSH_KEY  private key whose public half is in that user's ~/.ssh/authorized_keys
+#   VPS_PORT     optional, SSH port (default 22)
+# Run by hand: Actions -> Deploy -> Run workflow.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  APP_DIR: /opt/tessera/pos-demo
+  COMPOSE_PROJECT: tessera-pos-demo
+
+jobs:
+  build:
+    # Only a CI run on a push to main deploys (not a pull request), and only when it passed.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      sha: ${{ steps.meta.outputs.sha }}
+    steps:
+      - id: meta
+        run: |
+          sha="${{ github.event.workflow_run.head_sha || github.sha }}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.sha }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.image }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      packages: read
+    env:
+      HAS_VPS: ${{ secrets.VPS_HOST != '' && secrets.VPS_SSH_KEY != '' }}
+    steps:
+      - if: env.HAS_VPS != 'true'
+        run: echo "::notice::VPS_HOST / VPS_SSH_KEY secrets are not set; the image was built but not deployed (README, Production deploys)."
+      - if: env.HAS_VPS == 'true'
+        uses: appleboy/ssh-action@v1
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}
+          SHA: ${{ needs.build.outputs.sha }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          command_timeout: 20m
+          envs: IMAGE,SHA,REGISTRY_USER,REGISTRY_TOKEN,APP_DIR,COMPOSE_PROJECT
+          script: |
+            set -euo pipefail
+            cd "$APP_DIR"
+            compose() { docker compose -p "$COMPOSE_PROJECT" "$@"; }
+
+            echo "== Pull $IMAGE"
+            echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$REGISTRY_USER" --password-stdin
+            docker pull "$IMAGE"
+            docker logout ghcr.io
+
+            echo "== Back up the database"
+            mkdir -p ~/pos-backups
+            backup=~/pos-backups/pos-$(date +%F-%H%M)-${SHA:0:7}.dump
+            compose exec -T db pg_dump -U tessera -d tessera_pos -Fc > "$backup"
+            [ -s "$backup" ] || { echo "Backup is empty: stopping, nothing changed"; exit 1; }
+            ls -lh "$backup"
+            ls -1t ~/pos-backups/pos-*.dump | tail -n +15 | xargs -r rm --
+
+            echo "== Update the server's copy of the code (compose file, docs)"
+            { git fetch --quiet origin main && git merge --ff-only --quiet "$SHA"; } \
+              || echo "Note: could not fast-forward the folder to $SHA; the image is still deployed"
+
+            echo "== Switch the app to the new image"
+            previous=$(docker image inspect -f '{{.Id}}' tessera-pos:latest 2>/dev/null || true)
+            docker tag "$IMAGE" tessera-pos:latest
+            compose up -d --no-build app
+
+            echo "== Wait until healthy (migrations run at start)"
+            container=$(compose ps -q app)
+            for i in $(seq 1 40); do
+              status=$(docker inspect -f '{{.State.Health.Status}}' "$container")
+              [ "$status" = healthy ] && break
+              sleep 10
+            done
+            if [ "$status" != healthy ]; then
+              echo "App not healthy ($status). Last log lines:"
+              compose logs --tail=80 app || true
+              if [ -n "$previous" ]; then
+                echo "Rolling back to the previous image. Database backup: $backup"
+                docker tag "$previous" tessera-pos:latest
+                compose up -d --no-build app
+              fi
+              exit 1
+            fi
+
+            echo "== Live: $SHA"
+            docker image prune -f > /dev/null

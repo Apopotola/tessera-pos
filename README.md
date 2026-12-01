@@ -142,6 +142,16 @@ Open **http://localhost:8080** and sign in as `owner@tessera.test` / `password` 
 - `compose.dev.yaml` is unchanged: it only starts PostgreSQL for `php artisan serve` + `pnpm dev`.
 - The browser calls the API on the same origin because the image is built with `NEXT_PUBLIC_API_SAME_ORIGIN=true`; local development on ports 3010/8010 is unaffected.
 
+## Production deploys (VPS, GitHub Actions)
+
+`pos.tesseratech.co.ke` runs `docker-compose.yml` in `/opt/tessera/pos-demo` on the VPS as compose project **`tessera-pos-demo`** (the file's own `name:` is for local use, so always pass `-p tessera-pos-demo` there). `.github/workflows/deploy.yml` deploys every push to `main` once **CI** has passed:
+
+1. GitHub builds the image and pushes it to `ghcr.io/apopotola/tessera-pos:<commit>` (nothing is built on the VPS).
+2. Over SSH, the VPS pulls it, backs up the database to `~/pos-backups/` (the last 14 are kept; an empty backup stops the deploy), tags it `tessera-pos:latest` and recreates only the `app` container. Migrations run as it starts.
+3. It waits up to about 7 minutes for the health check. If the app is not healthy, the previous image is put back and the run fails. Migrations that already ran are not undone; restore the backup if one must be.
+
+**One-time setup:** make a deploy key (`ssh-keygen -t ed25519 -f tessera-deploy -N ""`), append `tessera-deploy.pub` to `~/.ssh/authorized_keys` of a user that can run Docker on the VPS, and make sure SSH (port 22 or `VPS_PORT`) accepts connections from GitHub's runners. Then add the repository secrets `VPS_HOST` (the server's IP), `VPS_USER`, `VPS_SSH_KEY` (the contents of `tessera-deploy`) and optionally `VPS_PORT`. **Actions → Deploy → Run workflow** deploys the current `main` by hand. The `production` environment can be given required reviewers to approve each deploy.
+
 ## Free demo hosting (Render + Neon)
 
 `render.yaml` is a Render **Blueprint**: one free Docker web service built from the `Dockerfile`, with the health check on `/api/v1/ping`. The database is a free **Neon** PostgreSQL project (Render's own free PostgreSQL is deleted after 30 days); `DB_SSLMODE=require`.
