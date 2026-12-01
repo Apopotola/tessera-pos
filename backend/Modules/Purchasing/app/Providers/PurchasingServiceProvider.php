@@ -3,6 +3,7 @@
 namespace Modules\Purchasing\Providers;
 
 use Illuminate\Console\Scheduling\Schedule;
+use Modules\Purchasing\Console\ImportSupplierPrices;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class PurchasingServiceProvider extends ModuleServiceProvider
@@ -22,7 +23,9 @@ class PurchasingServiceProvider extends ModuleServiceProvider
      *
      * @var string[]
      */
-    // protected array $commands = [];
+    protected array $commands = [
+        ImportSupplierPrices::class,
+    ];
 
     /**
      * Provider classes to register.

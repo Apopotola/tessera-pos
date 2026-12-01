@@ -297,6 +297,27 @@ Each till prints its receipts the way *Settings → Integrations → Receipt pri
 - **Letterhead:** the business name (*Branding → Business display name*), legal name, address, phone, email and KRA PIN (*Settings → Business*), the *App logo* (PNG or JPEG) and the *Primary colour*. Every page has who generated it, when, and "Page x of y".
 - Rendered on the server with `barryvdh/laravel-dompdf` (pure PHP, no system binaries); the shared layout is `backend/app/Services/BrandedPdf.php` and `backend/resources/views/pdf/document.blade.php`. *Print* still prints the screen as before.
 
+## Loading a shop's product list
+
+For onboarding, a whole price list can be loaded from a CSV instead of typing each product in *Products*:
+
+```bash
+php artisan catalogue:import-products products.csv --user=owner@shop.co.ke            # dry run: shows what would happen, saves nothing
+php artisan catalogue:import-products products.csv --user=owner@shop.co.ke --commit   # saves
+```
+
+Columns (header row): `category` (a category name as in *Products*, e.g. `Blended Scotch`, `Beer`), `product` (name without the size, e.g. `Jameson`), `size_ml`, `container` (`bottle`, `can`, `box`…; default bottle), `retail_price` (KES, e.g. `2310` or `2,310.00`), and optionally `brand`, `sku` (made from the name and size when empty), `tax_code` (default `B`, VAT 16%) and `abv`. Rows with the same product name become sizes of one product.
+
+It goes through the same validation, services and audit trail as the Products screen, recorded under `--user`. An existing product (same name) gets the new sizes; an existing size gets a price change only if the price differs. Prices follow maker–checker: applied at once when `--user` may approve prices (Owner), otherwise pending in *Products → Prices*. Any bad line stops the whole load and nothing is saved. The dry run also lists new names that look like products the shop already has (*Jameson* against *Jameson Irish Whiskey*): use the shop's existing name in the file when it is the same drink. In Docker, copy the file into the container first (`docker compose cp products.csv app:/tmp/`) and run the command with `docker compose exec app php artisan …`.
+
+A supplier's price list (what the shop **pays**) goes in separately, and only for items the shop already has:
+
+```bash
+php artisan purchasing:import-supplier-prices prices.csv --supplier="Epasha Wines and Spirits" --user=owner@shop.co.ke [--commit]
+```
+
+Columns: `product` (the shop's product name), `size_ml`, `cost_price` (KES), and optionally `container` (default bottle) and `supplier_code`. Each match is recorded as that supplier's last cost for the item (*Purchasing → Suppliers*; it prefills purchase orders to them). Products and selling prices are never changed. Lines for items the shop does not have are listed and skipped, with the shop's similar names as hints. The supplier must already exist in *Purchasing → Suppliers*; one audit entry records the import.
+
 ## Nightly stock ledger check
 
 Stock on hand (`stock_balances`) is a projection of the append-only stock ledger (`stock_movements`), updated in the same transaction as every movement. Every night at **23:30** the scheduler runs:

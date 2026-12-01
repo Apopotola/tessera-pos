@@ -3,6 +3,7 @@
 namespace Modules\Catalogue\Providers;
 
 use Illuminate\Console\Scheduling\Schedule;
+use Modules\Catalogue\Console\ImportProducts;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class CatalogueServiceProvider extends ModuleServiceProvider
@@ -22,7 +23,9 @@ class CatalogueServiceProvider extends ModuleServiceProvider
      *
      * @var string[]
      */
-    // protected array $commands = [];
+    protected array $commands = [
+        ImportProducts::class,
+    ];
 
     /**
      * Provider classes to register.
