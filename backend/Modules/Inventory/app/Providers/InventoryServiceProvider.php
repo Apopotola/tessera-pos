@@ -4,6 +4,7 @@ namespace Modules\Inventory\Providers;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Modules\Inventory\Console\CheckStockLedger;
+use Modules\Inventory\Console\ImportCount;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class InventoryServiceProvider extends ModuleServiceProvider
@@ -25,6 +26,7 @@ class InventoryServiceProvider extends ModuleServiceProvider
      */
     protected array $commands = [
         CheckStockLedger::class,
+        ImportCount::class,
     ];
 
     /**
