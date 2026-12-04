@@ -23,6 +23,12 @@ export interface Supplier {
 
 export type SupplierPayload = Omit<Supplier, "id" | "isActive"> & { isActive?: boolean };
 
+/** Suggested unit cost for new stock: last price paid to any supplier, else the average cost. */
+export interface BuyingCost {
+  variantId: number;
+  unitCostCents: number | null;
+}
+
 export interface SupplierItem {
   variantId: number;
   supplierCode: string | null;

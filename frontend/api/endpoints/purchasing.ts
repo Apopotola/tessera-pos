@@ -4,6 +4,7 @@ import type { AccountPayment, AccountsList, Statement, SupplierAccount, Supplier
 import type { Paginated } from "@/types/api";
 import type { DocumentStatus } from "@/types/inventory";
 import type {
+  BuyingCost,
   GoodsReceipt,
   InvoiceMatch,
   PurchaseOrder,
@@ -24,6 +25,7 @@ export const purchasingApi = {
   createSupplier: (payload: SupplierPayload) => api.post<Supplier>(U.suppliers, payload),
   updateSupplier: (id: number, payload: SupplierPayload) => api.put<Supplier>(U.supplier(id), payload),
   supplierItems: (id: number) => api.get<SupplierItem[]>(U.supplierItems(id)),
+  buyingCost: (variantId: number) => api.get<BuyingCost>(U.buyingCost(variantId)),
 
   orders: (status?: PurchaseOrderStatus | "open", page = 1, supplierId?: number) => api.get<Paginated<PurchaseOrder>>(U.orders, { status, page, supplierId }),
   order: (id: number) => api.get<PurchaseOrder>(U.order(id)),

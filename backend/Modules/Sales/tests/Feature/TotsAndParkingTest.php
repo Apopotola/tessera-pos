@@ -47,11 +47,11 @@ class TotsAndParkingTest extends InventoryTestCase
         $this->till()->postJson('/api/v1/sales/shifts')->assertCreated();
     }
 
-    private function till(): static
+    private function till(?User $as = null): static
     {
         $host = config('sanctum.stateful')[0];
 
-        return $this->actingAs($this->cashier)->withHeaders(['Referer' => "http://{$host}/till", 'X-Till-Token' => $this->token]);
+        return $this->actingAs($as ?? $this->cashier)->withHeaders(['Referer' => "http://{$host}/till", 'X-Till-Token' => $this->token]);
     }
 
     private function sellTots(int $tots): TestResponse
@@ -156,6 +156,24 @@ class TotsAndParkingTest extends InventoryTestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'sales.sale.recalled']);
 
         $this->till()->postJson("/api/v1/sales/shifts/{$shiftId}/close", ['countedCashCents' => 0])->assertOk();
+    }
+
+    public function test_each_cashier_sees_only_the_bills_they_put_on_hold(): void
+    {
+        $line = [
+            'variantId' => $this->whisky->id, 'unit' => 'bottle', 'quantity' => 1, 'displayName' => 'Test Whisky 750ml',
+            'sku' => 'TW-750', 'listPriceCents' => 480000, 'unitPriceCents' => 480000, 'discountCents' => 0,
+        ];
+        $id = $this->till()->postJson('/api/v1/sales/till/parked', ['label' => 'Table 4', 'lines' => [$line], 'totalCents' => 480000])->json('data.id');
+        $other = $this->staff(Roles::CASHIER);
+
+        $this->till($other)->getJson('/api/v1/sales/till/parked')->assertOk()->assertJsonCount(0, 'data');
+        $this->till($other)->postJson("/api/v1/sales/till/parked/{$id}/recall")->assertUnprocessable()->assertJsonValidationErrors(['parkedSale']);
+
+        // A manager sees every bill, e.g. to finish one left by a cashier who has gone home.
+        $this->till($this->manager)->getJson('/api/v1/sales/till/parked')->assertJsonCount(1, 'data')->assertJsonPath('data.0.label', 'Table 4');
+        $this->till()->getJson('/api/v1/sales/till/parked')->assertJsonCount(1, 'data');
+        $this->till()->postJson("/api/v1/sales/till/parked/{$id}/recall")->assertOk();
     }
 
     public function test_tot_price_needs_a_tot_size(): void

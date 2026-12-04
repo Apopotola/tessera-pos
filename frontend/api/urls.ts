@@ -165,6 +165,7 @@ export const PURCHASING_URLS = {
   suppliers: "/purchasing/suppliers",
   supplier: (id: number) => `/purchasing/suppliers/${id}`,
   supplierItems: (id: number) => `/purchasing/suppliers/${id}/items`,
+  buyingCost: (variantId: number) => `/purchasing/buying-cost/${variantId}`,
   payables: "/purchasing/payables",
   supplierAccount: (id: number) => `/purchasing/suppliers/${id}/account`,
   supplierStatement: (id: number) => `/purchasing/suppliers/${id}/statement`,

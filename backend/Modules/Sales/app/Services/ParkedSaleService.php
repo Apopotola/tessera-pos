@@ -7,12 +7,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\AuditTrail\Services\AuditLogger;
 use Modules\Auth\Models\User;
+use Modules\Authorization\Support\Permissions;
 use Modules\Organisation\Models\Till;
 use Modules\Sales\Models\ParkedSale;
 
 /**
  * Put a cart aside (customer went to fetch cash) and serve the next customer.
  * Recalling removes it from the list; the sale is priced again by the API when paid.
+ * Each cashier sees and recalls only the bills they parked (who serves which table);
+ * a manager sees them all, to finish a bill left by someone who has gone home.
  */
 class ParkedSaleService
 {
@@ -21,9 +24,11 @@ class ParkedSaleService
     public function __construct(private readonly AuditLogger $audit) {}
 
     /** @return Collection<int, ParkedSale> */
-    public function forTill(Till $till): Collection
+    public function forTill(Till $till, User $user): Collection
     {
-        return ParkedSale::query()->with('user')->where('till_id', $till->id)->orderBy('created_at')->get();
+        return ParkedSale::query()->with('user')->where('till_id', $till->id)
+            ->when(! $this->seesAll($user), fn ($q) => $q->where('user_id', $user->id))
+            ->orderBy('created_at')->get();
     }
 
     /** @param array{label?: string|null, lines: list<array<string, mixed>>, totalCents: int} $data */
@@ -55,6 +60,9 @@ class ParkedSaleService
         if ($parked->till_id !== $till->id) {
             throw ValidationException::withMessages(['parkedSale' => 'This sale was parked on another till.']);
         }
+        if ($parked->user_id !== $user->id && ! $this->seesAll($user)) {
+            throw ValidationException::withMessages(['parkedSale' => 'Another cashier is serving this bill.']);
+        }
 
         return DB::transaction(function () use ($till, $user, $parked) {
             $this->audit->log('sales.sale.recalled', $parked, before: ['label' => $parked->label, 'total_cents' => $parked->total_cents], userId: $user->id, branchId: $till->branch_id, reference: "till:{$till->id}");
@@ -62,5 +70,10 @@ class ParkedSaleService
 
             return $parked;
         });
+    }
+
+    private function seesAll(User $user): bool
+    {
+        return $user->can(Permissions::SHIFTS_CASHUP_APPROVE);
     }
 }

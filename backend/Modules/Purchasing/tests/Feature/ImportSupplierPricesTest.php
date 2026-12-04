@@ -54,6 +54,22 @@ class ImportSupplierPricesTest extends TestCase
         return ['file' => $file, '--supplier' => 'epasha wines and spirits', '--user' => $this->owner->email] + ($commit ? ['--commit' => true] : []);
     }
 
+    public function test_new_stock_is_costed_at_the_last_buying_price(): void
+    {
+        $storekeeper = User::factory()->create();
+        $storekeeper->assignRole(Roles::STOREKEEPER);
+        $url = "/api/v1/purchasing/buying-cost/{$this->jameson->id}";
+
+        $this->actingAs($storekeeper)->getJson($url)->assertOk()->assertJsonPath('data.unitCostCents', null);
+
+        DB::table('supplier_items')->insert(['supplier_id' => $this->supplier->id, 'variant_id' => $this->jameson->id, 'last_cost_cents' => 231000]);
+        $this->actingAs($storekeeper)->getJson($url)->assertOk()->assertJsonPath('data.unitCostCents', 231000);
+
+        $cashier = User::factory()->create();
+        $cashier->assignRole(Roles::CASHIER);
+        $this->actingAs($cashier)->getJson($url)->assertForbidden();
+    }
+
     public function test_buying_prices_are_recorded_for_items_the_shop_has_and_others_are_skipped(): void
     {
         $file = $this->csv("Jameson Irish Whiskey,750,bottle,INV-149,\"2,310.00\"\nJameson,1000,bottle,INV-146,3150\nGrey Goose,750,bottle,INV-118,3970\n");

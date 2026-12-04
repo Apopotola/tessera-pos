@@ -19,6 +19,7 @@ Route::middleware('auth:sanctum')->prefix('purchasing')->name('purchasing.')->gr
     Route::post('suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
     Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
     Route::get('suppliers/{supplier}/items', [SupplierController::class, 'items'])->name('suppliers.items');
+    Route::get('buying-cost/{variantId}', [SupplierController::class, 'buyingCost'])->whereNumber('variantId')->name('buying-cost');
 
     Route::get('orders', [PurchaseOrderController::class, 'index'])->name('orders.index');
     Route::post('orders', [PurchaseOrderController::class, 'store'])->name('orders.store');

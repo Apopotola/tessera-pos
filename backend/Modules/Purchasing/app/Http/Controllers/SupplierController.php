@@ -55,6 +55,19 @@ class SupplierController extends Controller
         return $this->success('Supplier items.', $items);
     }
 
+    #[OA\Get(path: '/api/v1/purchasing/buying-cost/{variantId}', summary: 'Suggested unit cost for new stock: last price paid to any supplier, else the average cost', tags: ['Purchasing'], responses: [new OA\Response(response: 200, description: 'Cost (null when unknown)')])]
+    public function buyingCost(Request $request, int $variantId): JsonResponse
+    {
+        abort_unless($request->user()->canAny([Permissions::PURCHASING_VIEW, Permissions::INVENTORY_ADJUST]), 403);
+
+        $last = DB::table('supplier_items')->where('variant_id', $variantId)->whereNotNull('last_cost_cents')->where('last_cost_cents', '>', 0)
+            ->orderByRaw('last_purchased_at desc nulls last')->value('last_cost_cents');
+        $cost = $last ?? DB::table('branch_variant_costs')->where('variant_id', $variantId)->where('avg_cost_cents', '>', 0)
+            ->orderByDesc('updated_at')->value('avg_cost_cents');
+
+        return $this->success('Buying cost.', ['variantId' => $variantId, 'unitCostCents' => $cost === null ? null : (int) $cost]);
+    }
+
     /** @return array<string, mixed> */
     private function rules(?int $ignoreId = null): array
     {

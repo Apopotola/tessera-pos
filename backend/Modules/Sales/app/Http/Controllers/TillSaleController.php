@@ -235,12 +235,12 @@ class TillSaleController extends Controller
         return $this->success('Open the drawer.');
     }
 
-    #[OA\Get(path: '/api/v1/sales/till/parked', summary: 'Sales parked on this till', tags: ['Till'], responses: [new OA\Response(response: 200, description: 'Parked sales')])]
+    #[OA\Get(path: '/api/v1/sales/till/parked', summary: 'Bills on hold on this till: your own (a manager sees all)', tags: ['Till'], responses: [new OA\Response(response: 200, description: 'Parked sales')])]
     public function parked(Request $request): JsonResponse
     {
         $this->requireSeller($request);
 
-        return $this->success('Parked sales.', $this->parking->forTill($this->till($request))->map(fn (ParkedSale $p) => $this->parkedArray($p))->values());
+        return $this->success('Parked sales.', $this->parking->forTill($this->till($request), $request->user())->map(fn (ParkedSale $p) => $this->parkedArray($p))->values());
     }
 
     #[OA\Post(path: '/api/v1/sales/till/parked', summary: 'Park the current cart to serve another customer', tags: ['Till'], responses: [new OA\Response(response: 201, description: 'Parked')])]

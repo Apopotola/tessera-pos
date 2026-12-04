@@ -3,7 +3,10 @@
 import { ActionIcon, Button, Group, NumberInput, Stack, Text } from "@mantine/core";
 import { randomId } from "@mantine/hooks";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
+import { useEffect, useRef } from "react";
+import { purchasingApi } from "@/api";
 import VariantPicker, { type PickedVariant } from "@/modules/inventory/components/VariantPicker";
+import { centsToKes } from "@/utils/money";
 
 export interface LineRow {
   key: string;
@@ -29,6 +32,25 @@ interface LineItemsEditorProps {
 export default function LineItemsEditor({ lines, onChange, withCost, costRequired, costLabel, errors = {} }: LineItemsEditorProps) {
   const update = (index: number, patch: Partial<LineRow>) => onChange(lines.map((line, i) => (i === index ? { ...line, ...patch } : line)));
 
+  // Picking an item fills its cost with the last buying price; the storekeeper can still change it.
+  const latest = useRef({ lines, onChange });
+  useEffect(() => {
+    latest.current = { lines, onChange };
+  });
+  const pick = (index: number, variant: PickedVariant | null) => {
+    update(index, { variant });
+    const { key } = lines[index];
+    if (!withCost || !variant) return;
+    purchasingApi
+      .buyingCost(variant.id)
+      .then(({ unitCostCents }) => {
+        if (!unitCostCents) return;
+        const { lines: now, onChange: change } = latest.current;
+        change(now.map((l) => (l.key === key && l.variant?.id === variant.id && l.unitCostKes === "" ? { ...l, unitCostKes: centsToKes(unitCostCents) } : l)));
+      })
+      .catch(() => undefined); // no suggestion: the storekeeper types the cost
+  };
+
   return (
     <Stack gap="xs">
       {lines.map((line, index) => (
@@ -37,7 +59,7 @@ export default function LineItemsEditor({ lines, onChange, withCost, costRequire
             <VariantPicker
               label={index === 0 ? "Item" : undefined}
               value={line.variant}
-              onChange={(variant) => update(index, { variant })}
+              onChange={(variant) => pick(index, variant)}
               error={errors[`lines.${index}.variantId`]}
             />
           </div>
