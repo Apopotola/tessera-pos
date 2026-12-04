@@ -42,10 +42,16 @@ class ProductVariant extends Model
         return $ml.'ml';
     }
 
-    /** Generated, never typed: "JW Black Label 750ml" (plus container when not a bottle). */
+    /**
+     * Generated, never typed: "JW Black Label 750ml" (plus container when not a bottle).
+     * Items with no real size (container "other": shisha, cocktails) show their name only.
+     */
     protected function displayName(): Attribute
     {
         return Attribute::get(function (): string {
+            if ($this->container === Container::Other) {
+                return $this->product->name;
+            }
             $suffix = $this->container === Container::Bottle ? '' : ' '.$this->container->value;
 
             return trim($this->product->name.' '.$this->volume_label.$suffix);
@@ -54,7 +60,7 @@ class ProductVariant extends Model
 
     protected function volumeLabel(): Attribute
     {
-        return Attribute::get(fn (): string => self::formatVolume($this->volume_ml));
+        return Attribute::get(fn (): string => $this->container === Container::Other ? '' : self::formatVolume($this->volume_ml));
     }
 
     /** @return BelongsTo<Product, $this> */

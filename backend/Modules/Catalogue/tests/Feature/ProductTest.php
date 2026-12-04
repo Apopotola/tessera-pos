@@ -141,4 +141,12 @@ class ProductTest extends CatalogueTestCase
             'after->volume_ml' => 700,
         ]);
     }
+
+    public function test_an_item_with_no_real_size_shows_its_name_only(): void
+    {
+        $this->createProductAs($this->owner(), [$this->variantPayload(1, 'SHISHA', ['container' => 'other'])])
+            ->assertCreated()
+            ->assertJsonPath('data.product.variants.0.displayName', 'Test Black Label')
+            ->assertJsonPath('data.product.variants.0.volumeLabel', '');
+    }
 }
