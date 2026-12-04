@@ -20,10 +20,10 @@ export const authApi = {
   /** Till screen lock; the sale in progress stays on the device. */
   lockTill: (reason: "idle" | "manual") => api.post<null>(AUTH_URLS.tillLock, { reason }),
   unlockTill: (userId: number, pin: string) => api.post<AuthUser>(AUTH_URLS.tillUnlock, { userId, pin }),
-  /** Till sign-in; the device token header is added by the API client. */
-  async pinLogin(userId: number, pin: string): Promise<AuthUser> {
+  /** Till sign-in by PIN alone (the server finds whose PIN it is); the device token header is added by the API client. */
+  async pinLogin(pin: string): Promise<AuthUser> {
     await ensureCsrfCookie();
-    return api.post<AuthUser>(AUTH_URLS.pinLogin, { userId, pin });
+    return api.post<AuthUser>(AUTH_URLS.pinLogin, { pin });
   },
   logout: () => api.post<null>(AUTH_URLS.logout),
   me: () => api.get<AuthUser>(AUTH_URLS.me),

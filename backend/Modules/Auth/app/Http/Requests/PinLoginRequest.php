@@ -15,7 +15,7 @@ class PinLoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'userId' => ['required', 'integer'],
+            'userId' => ['nullable', 'integer'],
             'pin' => ['required', 'string', 'regex:/^\d{4,6}$/'],
         ];
     }

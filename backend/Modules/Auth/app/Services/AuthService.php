@@ -12,12 +12,14 @@ use Modules\Auth\Models\User;
 use Modules\Authorization\Support\Permissions;
 use Modules\Organisation\Models\Till;
 use Modules\Organisation\Services\BranchAccessService;
+use Modules\Organisation\Services\TillDeviceService;
 
 class AuthService
 {
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly BranchAccessService $branchAccess,
+        private readonly TillDeviceService $tills,
     ) {}
 
     /**
@@ -43,14 +45,15 @@ class AuthService
     }
 
     /**
-     * Till sign-in: a cashier picked from the till's list enters their PIN.
+     * Till sign-in with a PIN. Without a user id the PIN alone says who it is: it is checked
+     * against the staff who may sign in at this till (PINs are unique, see UserService::setPin).
      * The device (till) must be paired, and the user must be allowed to sell at its branch.
      *
      * @throws AuthenticationException
      */
-    public function attemptPin(Till $till, int $userId, string $pin): User
+    public function attemptPin(Till $till, ?int $userId, string $pin): User
     {
-        $user = User::query()->find($userId);
+        $user = $userId ? User::query()->find($userId) : $this->findByPin($till, $pin);
 
         if (! $user || ! $user->pin_hash || ! Hash::check($pin, $user->pin_hash)) {
             $this->audit->log('auth.pin-login.failed', $user, reason: 'Wrong PIN', userId: $user?->id, branchId: $till->branch_id);
@@ -107,6 +110,14 @@ class AuthService
     public function recordLogout(User $user): void
     {
         $this->audit->log('auth.logout', $user, userId: $user->id);
+    }
+
+    /** The one person at this till whose PIN this is; none when nobody (or, from older data, more than one) matches. */
+    private function findByPin(Till $till, string $pin): ?User
+    {
+        $matches = $this->tills->cashiersFor($till)->filter(fn (User $u) => Hash::check($pin, $u->pin_hash));
+
+        return $matches->count() === 1 ? $matches->first() : null;
     }
 
     private function findByLogin(string $login): ?User

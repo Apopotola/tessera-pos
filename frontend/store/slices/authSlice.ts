@@ -89,11 +89,11 @@ export const setupMfa = createAsyncThunk<SessionPayload & { recoveryCodes: strin
 );
 
 /** Till sign-in. Rejects with the server message (e.g. "Wrong PIN. Try again."). */
-export const pinLogin = createAsyncThunk<SessionPayload, { userId: number; pin: string }, { rejectValue: string }>(
+export const pinLogin = createAsyncThunk<SessionPayload, { pin: string }, { rejectValue: string }>(
   "auth/pinLogin",
-  async ({ userId, pin }, { rejectWithValue }) => {
+  async ({ pin }, { rejectWithValue }) => {
     try {
-      const user = await authApi.pinLogin(userId, pin);
+      const user = await authApi.pinLogin(pin);
       const menus = await authorizationApi.menus();
       return { user, menus };
     } catch (error) {

@@ -16,7 +16,7 @@ import { offlineDelete, offlineGet, offlineSet } from "@/utils/offlineStore";
 import { clearTillToken, getTillToken } from "@/utils/tillDevice";
 
 /**
- * Till flow: unpaired device → manager setup; paired → "Who's on the till?" PIN screen;
+ * Till flow: unpaired device → manager setup; paired → PIN-only sign-in;
  * signed in with an open shift → selling screen.
  */
 export default function TillApp() {

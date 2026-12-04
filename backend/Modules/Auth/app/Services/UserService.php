@@ -75,6 +75,13 @@ class UserService
 
     public function setPin(User $user, string $pin): User
     {
+        // The till signs people in by PIN alone, so no two people may share one.
+        $taken = User::query()->whereKeyNot($user->id)->whereNotNull('pin_hash')->get(['id', 'pin_hash'])
+            ->contains(fn (User $other) => Hash::check($pin, $other->pin_hash));
+        if ($taken) {
+            throw ValidationException::withMessages(['pin' => 'Someone else already uses this PIN. Choose a different one.']);
+        }
+
         return DB::transaction(function () use ($user, $pin) {
             $user->forceFill(['pin_hash' => Hash::make($pin), 'pin_set_at' => now()])->save();
             // The PIN itself never reaches the audit log.

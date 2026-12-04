@@ -156,6 +156,23 @@ class TillShiftTest extends TestCase
             ->assertJsonPath('message', 'Shift resumed.');
     }
 
+    public function test_the_pin_alone_says_which_cashier_signs_in(): void
+    {
+        $this->cashier();
+        $amina = $this->cashier('Amina Hassan', '3691');
+        $storekeeper = User::factory()->create();
+        $storekeeper->assignRole(Roles::STOREKEEPER);
+        $storekeeper->branches()->attach($this->branch);
+        $storekeeper->forceFill(['pin_hash' => Hash::make('7415')])->save();
+
+        $this->fromTill()->postJson('/api/v1/auth/pin-login', ['pin' => '3691'])->assertOk()->assertJsonPath('data.id', $amina->id);
+        $this->assertAuthenticatedAs($amina);
+
+        // Someone who may not sell here is not found by their PIN.
+        $this->fromTill()->postJson('/api/v1/auth/pin-login', ['pin' => '7415'])->assertStatus(401);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'auth.pin-login.failed']);
+    }
+
     public function test_wrong_pin_is_rejected_and_throttled(): void
     {
         $cashier = $this->cashier();

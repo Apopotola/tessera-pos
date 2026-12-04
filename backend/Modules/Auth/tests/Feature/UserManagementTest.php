@@ -61,6 +61,21 @@ class UserManagementTest extends TestCase
         }
     }
 
+    public function test_two_people_cannot_share_a_pin(): void
+    {
+        $admin = $this->withRole(Roles::ADMIN);
+        $first = $this->withRole(Roles::CASHIER);
+        $second = $this->withRole(Roles::CASHIER);
+
+        $this->actingAs($admin)->postJson("/api/v1/auth/users/{$first->id}/pin", ['pin' => '2580', 'pin_confirmation' => '2580'])->assertOk();
+        $this->actingAs($admin)->postJson("/api/v1/auth/users/{$second->id}/pin", ['pin' => '2580', 'pin_confirmation' => '2580'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['pin']);
+
+        // Setting your own PIN again is fine.
+        $this->actingAs($admin)->postJson("/api/v1/auth/users/{$first->id}/pin", ['pin' => '2580', 'pin_confirmation' => '2580'])->assertOk();
+    }
+
     public function test_admin_cannot_create_an_owner(): void
     {
         $this->actingAs($this->withRole(Roles::ADMIN))->postJson('/api/v1/auth/users', [

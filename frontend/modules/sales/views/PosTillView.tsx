@@ -25,7 +25,7 @@ export default function PosTillView({ title, section }: WorkspaceViewProps) {
     <WorkspacePage
       section={section}
       title={title}
-      description="Selling happens on the full-screen till. If this computer or tablet is set up as a till, cashiers see “Who's on the till?” and sign in with their PIN; if not, a manager can set it up in one step."
+      description="Selling happens on the full-screen till. If this computer or tablet is set up as a till, cashiers sign in with their PIN alone; if not, a manager can set it up in one step."
       actions={
         <Button component={Link} href="/till" size="md" color="amber.5" c={brand.navy} leftSection={<IconCalculator size={18} />}>
           Open till screen

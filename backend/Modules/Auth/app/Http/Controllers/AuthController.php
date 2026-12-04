@@ -148,7 +148,7 @@ class AuthController extends Controller
 
     #[OA\Post(
         path: '/api/v1/auth/pin-login',
-        summary: 'Cashier sign-in at a paired till (X-Till-Token header) with a 4–6 digit PIN',
+        summary: 'Cashier sign-in at a paired till (X-Till-Token header) with a 4–6 digit PIN; userId is optional (the PIN alone identifies the cashier)',
         tags: ['Auth'],
         responses: [
             new OA\Response(response: 200, description: 'Logged in; data = AuthUser'),

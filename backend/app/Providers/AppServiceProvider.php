@@ -26,7 +26,8 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute((int) config('tessera-auth.login_rate_limit', 5))->by($key);
         });
 
-        // 4-digit PINs are only safe with tight throttling: per cashier per till device.
+        // 4-digit PINs are only safe with tight throttling: per cashier per till device
+        // (per device alone when the till signs in by PIN without picking a name).
         RateLimiter::for('pin-login', function (Request $request) {
             $device = hash('sha256', (string) $request->header('X-Till-Token'));
 

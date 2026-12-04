@@ -61,8 +61,7 @@ async function ownerSettings(values: Record<string, unknown>) {
 /** After each sale the cashier is signed out; Otieno signs back in, and the shift carries on. */
 async function nextCustomer() {
   await page.getByRole("button", { name: "Done · sign out" }).click();
-  await expect(page.getByRole("heading", { name: "Who's on the till?" })).toBeVisible();
-  await page.getByRole("button", { name: /Otieno/ }).click();
+  await expect(page.getByRole("heading", { name: "Enter your PIN" })).toBeVisible();
   await enterPin("2580");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Cart is empty")).toBeVisible();
@@ -83,11 +82,10 @@ test("the owner sets this device up as a till", async () => {
   await page.getByRole("button", { name: "Set up till" }).click();
 
   // The owner is signed out; the till waits for a cashier.
-  await expect(page.getByRole("heading", { name: "Who's on the till?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Enter your PIN" })).toBeVisible();
 });
 
 test("a wrong PIN is refused and the right one starts the shift", async () => {
-  await page.getByRole("button", { name: /Otieno/ }).click();
   await enterPin("1111");
   await page.keyboard.press("Enter");
   await expect(pinError()).not.toBeEmpty();
@@ -201,5 +199,5 @@ test("the cash-up balances: float plus cash sales only", async () => {
   await expect(summary.getByText("Variance")).toBeVisible();
   await expect(summary.getByText(/5,250\.00/).first()).toBeVisible();
   await summary.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("heading", { name: "Who's on the till?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Enter your PIN" })).toBeVisible();
 });
