@@ -1,7 +1,7 @@
-import { api } from "@/api/client";
+import { api, TILL_TIMEOUT_MS } from "@/api/client";
 import { PING_URL, SALES_URLS as U } from "@/api/urls";
 import type { Paginated } from "@/types/api";
-import type { Approval, ApprovalAction, CashCheck, OpenBottle, ParkedLine, ParkedSale, PromotionRule, PublicReceipt, ReturnPayload, Sale, SalePayload, ScanResult, ShiftDetail, ShiftRow, TillItem, TillSummary } from "@/types/sales";
+import type { Approval, ApprovalAction, CashCheck, OpenBottle, ParkedLine, ParkedSale, PublicReceipt, ReturnPayload, Sale, SalePayload, ScanResult, ShiftDetail, ShiftRow, TillItem, TillSummary } from "@/types/sales";
 import type { Shift, TillSnapshot } from "@/types/till";
 
 export const salesApi = {
@@ -21,19 +21,17 @@ export const salesApi = {
 
   // Selling
   searchItems: (search: string) => api.get<TillItem[]>(U.tillItems, { search }),
-  /** First-screen favourites (Settings → Sales screen). */
-  favourites: () => api.get<TillItem[]>(U.tillFavourites),
-  /** Promotions approved for today at this branch; the till applies them like the API does. */
-  promotions: () => api.get<PromotionRule[]>(U.tillPromotions),
+  /** Everything the till sells from: items, barcodes, categories, favourites, promotions and customers. */
   tillCatalogue: () => api.get<TillSnapshot>(U.tillCatalogue),
-  ping: () => api.get<{ time: string }>(PING_URL),
+  ping: () => api.get<{ time: string }>(PING_URL, undefined, TILL_TIMEOUT_MS),
   scan: (code: string) => api.get<ScanResult>(U.tillScan(code)),
   approvers: (action: ApprovalAction) => api.get<{ id: number; name: string }[]>(U.tillApprovers, { action }),
   approve: (approverId: number, pin: string, action: ApprovalAction) => api.post<Approval>(U.tillApprovals, { approverId, pin, action }),
-  completeSale: (payload: SalePayload) => api.post<Sale>(U.tillSales, payload),
+  /** `quick`: give up after a few seconds, for a sale the till can save and send again (same clientId, recorded once). */
+  completeSale: (payload: SalePayload, quick = false) => api.post<Sale>(U.tillSales, payload, quick ? TILL_TIMEOUT_MS : undefined),
   findSale: (number: string) => api.get<Sale>(U.tillSale(number)),
   /** A new shareable link (/r/{token}); the token is only ever returned here. */
-  shareFromTill: (number: string) => api.post<{ token: string }>(U.tillShareLink(number)).then((r) => r.token),
+  shareFromTill: (number: string) => api.post<{ token: string }>(U.tillShareLink(number), undefined, TILL_TIMEOUT_MS).then((r) => r.token),
   shareSale: (id: number) => api.post<{ token: string }>(U.saleShareLink(id)).then((r) => r.token),
   publicReceipt: (token: string) => api.get<PublicReceipt>(U.publicReceipt(token)),
   returnItems: (payload: ReturnPayload) => api.post<Sale>(U.tillReturns, payload),

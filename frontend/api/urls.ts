@@ -86,8 +86,6 @@ export const SALES_URLS = {
   reviewCashCheck: (id: number) => `/sales/cash-checks/${id}/review`,
   tillItems: "/sales/till/items",
   tillCatalogue: "/sales/till/catalogue",
-  tillFavourites: "/sales/till/favourites",
-  tillPromotions: "/sales/till/promotions",
   tillScan: (code: string) => `/sales/till/scan/${encodeURIComponent(code)}`,
   tillApprovers: "/sales/till/approvers",
   tillApprovals: "/sales/till/approvals",

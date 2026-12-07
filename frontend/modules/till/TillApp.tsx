@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Center, Loader, Text } from "@mantine/core";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, organisationApi, salesApi } from "@/api";
 import { brand } from "@/app/theme";
 import { useApiQuery } from "@/hooks/useApiQuery";
@@ -87,16 +87,22 @@ export default function TillApp() {
   }, [unpaired]);
 
   // A signed-in cashier returning to the till resumes their open shift (on a shared till, the till's one open shift).
+  // Once per page load: a PIN sign-in brings its own shift.
+  const resumeChecked = useRef(false);
   const userId = auth.user?.id;
   useEffect(() => {
-    if (!context.data || auth.status !== "authenticated" || !userId) return;
+    if (auth.status === "unauthenticated") resumeChecked.current = true;
+    if (resumeChecked.current || !context.data || auth.status !== "authenticated" || !userId) return;
     let active = true;
     salesApi
       .currentShift()
       .then((current) => {
         if (active && current && (current.user?.id === userId || context.data?.policy.sharedTill)) setShift(current);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) resumeChecked.current = true;
+      });
     return () => {
       active = false;
     };

@@ -58,8 +58,8 @@ export default function ProductTile({ item, onAdd }: ProductTileProps) {
 }
 
 /**
- * The product photo, or a plain bottle when there is none. Photos are not in the offline copy:
- * one the browser has not kept falls back to the bottle when the till is offline.
+ * The product photo, or a plain bottle when there is none. The service worker keeps the photos on the
+ * device (public/sw.js); one it does not have yet falls back to the bottle when the till is offline.
  */
 function ProductPhoto({ url }: { url: string | null }) {
   const [failed, setFailed] = useState<string | null>(null);

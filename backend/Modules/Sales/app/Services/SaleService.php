@@ -5,6 +5,7 @@ namespace Modules\Sales\Services;
 use App\Services\DocumentNumberService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\AuditTrail\Services\AuditLogger;
@@ -60,6 +61,22 @@ class SaleService
      * @return array{sale: Sale, replayed: bool}
      */
     public function complete(Till $till, User $cashier, array $data): array
+    {
+        try {
+            return $this->record($till, $cashier, $data);
+        } catch (UniqueConstraintViolationException $e) {
+            // The till gave up waiting and sent the sale again while the first request was still being recorded.
+            $existing = Sale::query()->where('client_id', $data['clientId'])->where('till_id', $till->id)->first();
+
+            return $existing ? ['sale' => $existing, 'replayed' => true] : throw $e;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{sale: Sale, replayed: bool}
+     */
+    private function record(Till $till, User $cashier, array $data): array
     {
         if (! $cashier->can(Permissions::SALES_SELL)) {
             throw new AuthorizationException;

@@ -190,7 +190,7 @@ To bring it back, tap **1 parked sale — recall** above *Complete sale*, or **R
 
 ## When the internet is down
 
-The till keeps selling. A yellow banner says *Offline — still selling*.
+The till keeps selling. A yellow banner says *Offline — still selling*. The same happens for a moment when the internet is very slow: a cash or card sale that gets no answer within a few seconds is saved on the till, so do not enter it again.
 
 - **Cash** and **card** work as usual.
 - **M-PESA:** ask the customer to pay to the till number, check the amount on their message, and type the M-PESA code from it. The code is checked with Safaricom when the connection is back; a manager is told if it cannot be confirmed.

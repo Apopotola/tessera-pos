@@ -248,6 +248,8 @@ The PostgreSQL session timezone is set to `APP_TIMEZONE` (config/database.php) s
 
 When the connection drops the till keeps selling for **cash, card and M-PESA till codes** from a copy of the catalogue saved on the device (IndexedDB): prices, barcodes, shelf stock and registered customers, refreshed every 10 minutes while online.
 
+- The till also works from its saved copy while online, so a slow connection does not hold the queue: search, scanning, favourites and promotions use the saved items (the server is asked only about an item or barcode the till does not have), and product photos are kept on the device. The copy is refreshed at every sign-in and every 10 minutes; the server still prices and checks every sale.
+- A cash or card sale the server has not answered within 8 seconds is saved on the till like an offline sale and sent again by itself; it is recorded once. M-PESA, on-account and manager-approved sales wait for the server.
 - Offline sales print a receipt with a provisional number (`OFFLINE-<till>-0001`) marked *recorded offline*; the official number and the eTIMS invoice follow when the sale reaches the server.
 - Queued sales are sent in order as soon as the connection is back. The server keeps the time of sale, prices the sale as it was then, and records it once even if it is sent twice (`clientId`). Refused sales stay on the till as *needs attention* for a manager.
 - **M-PESA offline (till codes):** the customer pays to the shop's till or paybill as usual and shows the message. The cashier checks the amount and types the 10-character code under *M-PESA*; the till warns that it cannot be checked yet. A code can be used only once on a till (checked on the till and by a unique index on the server, `offline_mpesa_codes`).

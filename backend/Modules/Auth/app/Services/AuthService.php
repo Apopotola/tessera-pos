@@ -4,6 +4,7 @@ namespace Modules\Auth\Services;
 
 use App\Support\PhoneNumber;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -115,9 +116,24 @@ class AuthService
     /** The one person at this till whose PIN this is; none when nobody (or, from older data, more than one) matches. */
     private function findByPin(Till $till, string $pin): ?User
     {
-        $matches = $this->tills->cashiersFor($till)->filter(fn (User $u) => Hash::check($pin, $u->pin_hash));
+        $staff = $this->tills->cashiersFor($till);
 
-        return $matches->count() === 1 ? $matches->first() : null;
+        // Checking a PIN is slow on purpose, and cashiers sign in before every sale: remember whose PIN it was.
+        // The key covers everyone's PIN, so it is forgotten as soon as a PIN or the staff at this till changes.
+        // This only says who to check; attemptPin still checks the PIN itself.
+        $pins = $staff->sortBy('id')->map(fn (User $u) => "{$u->id}:{$u->pin_hash}")->implode(',');
+        $key = 'till-pin:'.hash_hmac('sha256', "{$pin}|{$pins}", (string) config('app.key'));
+        if ($known = $staff->find(Cache::get($key, 0))) {
+            return $known;
+        }
+
+        $matches = $staff->filter(fn (User $u) => Hash::check($pin, $u->pin_hash));
+        if ($matches->count() !== 1) {
+            return null;
+        }
+        Cache::put($key, $matches->first()->id, now()->addDays(7));
+
+        return $matches->first();
     }
 
     private function findByLogin(string $login): ?User

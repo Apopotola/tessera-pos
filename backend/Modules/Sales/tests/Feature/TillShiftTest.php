@@ -83,6 +83,26 @@ class TillShiftTest extends TestCase
         $this->assertArrayNotHasKey('email', $response->json('data.cashiers.0'));
     }
 
+    public function test_a_remembered_pin_is_forgotten_when_pins_change(): void
+    {
+        $first = $this->cashier();
+        $second = $this->cashier('Achieng Atieno', '1470');
+        $signIn = fn (string $pin) => $this->fromTill()->postJson('/api/v1/auth/pin-login', ['pin' => $pin]);
+
+        $signIn('2580')->assertOk()->assertJsonPath('data.id', $first->id);
+        $signIn('2580')->assertOk()->assertJsonPath('data.id', $first->id);
+
+        // The PIN moves to someone else: the old owner is not signed in by it.
+        $first->forceFill(['pin_hash' => Hash::make('3690')])->save();
+        $signIn('2580')->assertUnauthorized();
+        $second->forceFill(['pin_hash' => Hash::make('2580')])->save();
+        $signIn('2580')->assertOk()->assertJsonPath('data.id', $second->id);
+
+        // Nor is someone who may no longer sign in here.
+        $second->forceFill(['is_active' => false])->save();
+        $signIn('2580')->assertUnauthorized();
+    }
+
     public function test_unpaired_device_is_refused(): void
     {
         $this->fromTill(str_repeat('x', 64))->getJson('/api/v1/organisation/till-context')

@@ -102,6 +102,27 @@ export async function ensureCsrfCookie(): Promise<void> {
   }
 }
 
+/** A till waits this long for the server before it carries on with what is saved on the device. */
+export const TILL_TIMEOUT_MS = 8_000;
+
+/**
+ * Till sign-in happens before every sale, so it skips the extra CSRF request when the browser already
+ * has the cookie; a stale one is refused (419) before anything happens, then fetched again.
+ */
+export async function withCsrfCookie<T>(request: () => Promise<T>): Promise<T> {
+  if (!document.cookie.includes("XSRF-TOKEN=")) {
+    await ensureCsrfCookie();
+    return request();
+  }
+  try {
+    return await request();
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 419) throw error;
+    await ensureCsrfCookie();
+    return request();
+  }
+}
+
 /**
  * Downloads a file (e.g. a CSV or PDF export) with the session cookie and saves it in the browser.
  * Errors come back as JSON envelopes, so a failed download still raises an ApiError.
@@ -136,8 +157,8 @@ export async function uploadFile<T>(url: string, file: File): Promise<T> {
 }
 
 export const api = {
-  get: <T>(url: string, params?: object) => apiRequest<T>({ method: "GET", url, params }),
-  post: <T>(url: string, data?: unknown) => apiRequest<T>({ method: "POST", url, data }),
+  get: <T>(url: string, params?: object, timeout?: number) => apiRequest<T>({ method: "GET", url, params, ...(timeout && { timeout }) }),
+  post: <T>(url: string, data?: unknown, timeout?: number) => apiRequest<T>({ method: "POST", url, data, ...(timeout && { timeout }) }),
   put: <T>(url: string, data?: unknown) => apiRequest<T>({ method: "PUT", url, data }),
   patch: <T>(url: string, data?: unknown) => apiRequest<T>({ method: "PATCH", url, data }),
   delete: <T>(url: string) => apiRequest<T>({ method: "DELETE", url }),

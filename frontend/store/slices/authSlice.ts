@@ -89,13 +89,16 @@ export const setupMfa = createAsyncThunk<SessionPayload & { recoveryCodes: strin
 );
 
 /** Till sign-in. Rejects with the server message (e.g. "Wrong PIN. Try again."). */
-export const pinLogin = createAsyncThunk<SessionPayload, { pin: string }, { rejectValue: string }>(
+/** The back-office menu, loaded behind a till sign-in so the cashier does not wait for it. */
+const loadMenus = createAsyncThunk("auth/loadMenus", () => authorizationApi.menus());
+
+export const pinLogin = createAsyncThunk<AuthUser, { pin: string }, { rejectValue: string }>(
   "auth/pinLogin",
-  async ({ pin }, { rejectWithValue }) => {
+  async ({ pin }, { dispatch, rejectWithValue }) => {
     try {
       const user = await authApi.pinLogin(pin);
-      const menus = await authorizationApi.menus();
-      return { user, menus };
+      void dispatch(loadMenus());
+      return user;
     } catch (error) {
       return rejectWithValue(error instanceof ApiError ? error.message : "Unable to sign in. Try again.");
     }
@@ -186,8 +189,10 @@ const authSlice = createSlice({
       })
       .addCase(pinLogin.fulfilled, (state, { payload }) => {
         state.status = "authenticated";
-        state.user = payload.user;
-        state.menus = payload.menus;
+        state.user = payload;
+      })
+      .addCase(loadMenus.fulfilled, (state, { payload }) => {
+        if (state.user) state.menus = payload;
       })
       .addCase(logout.fulfilled, (state) => {
         state.status = "unauthenticated";

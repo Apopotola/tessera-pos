@@ -34,7 +34,7 @@ import { useOfflineTill } from "@/modules/till/offline/useOfflineTill";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { PERMISSIONS } from "@/types/permissions";
 import { logout } from "@/store/slices/authSlice";
-import { type CashCheck, type ParkedSale, type PromotionRule, type Sale, type SaleUnit, type ScanResult, TENDER_LABELS, type TenderMethod, type TenderPayload, type TillItem } from "@/types/sales";
+import { type CashCheck, type ParkedSale, type Sale, type SaleUnit, type ScanResult, TENDER_LABELS, type TenderMethod, type TenderPayload, type TillItem } from "@/types/sales";
 import type { Shift, TillContext } from "@/types/till";
 import { formatKes } from "@/utils/money";
 import { onTillLocked } from "@/utils/sessionEvents";
@@ -105,7 +105,6 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
   const [recalling, setRecalling] = useState(false);
   const [checkingPrice, setCheckingPrice] = useState(false);
   const [payingOut, setPayingOut] = useState(false);
-  const [favourites, setFavourites] = useState<TillItem[]>([]);
   const [locked, setLocked] = useState(false);
   // Category chip over the product grid: "all", "favourites" or a category id.
   const [chip, setChip] = useState<"all" | "favourites" | number | null>(null);
@@ -135,7 +134,6 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
   useEffect(() => onTillLocked(() => setLocked(true)), []);
 
   // Promotions (approved by the owner): the day's rules, re-checked every minute for happy hours.
-  const [promotionRules, setPromotionRules] = useState<PromotionRule[]>([]);
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 60_000);
@@ -145,18 +143,8 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
   const { licensedHours } = policy;
   const alcoholClosed = licensedHours !== null && !isLicensedOpen(licensedHours, clock);
   const alcoholOpens = alcoholClosed ? licensedOpensLabel(licensedHours, clock) : null;
-  const snapshotPromotions = offline.snapshot?.promotions;
-  useEffect(() => {
-    if (!isOnline) {
-      setPromotionRules(snapshotPromotions ?? []); // eslint-disable-line react-hooks/set-state-in-effect -- offline: the saved copy
-      return;
-    }
-    salesApi
-      .promotions()
-      .then(setPromotionRules)
-      .catch(() => setPromotionRules(snapshotPromotions ?? []));
-  }, [isOnline, snapshotPromotions]);
-  const priced = useMemo(() => withPromotions(lines, promotionRules, clock, context.branch.id), [lines, promotionRules, clock, context.branch.id]);
+  const promotionRules = offline.snapshot?.promotions;
+  const priced = useMemo(() => withPromotions(lines, promotionRules ?? [], clock, context.branch.id), [lines, promotionRules, clock, context.branch.id]);
 
   const totals = cartTotals(priced);
   const snapshotItems = offline.snapshot?.items;
@@ -164,17 +152,17 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
   const vat = cartVat(priced, (variantId) => taxRates.get(variantId));
   const refocus = () => window.setTimeout(() => searchRef.current?.focus(), 0);
 
-  // Live search as the cashier types (scanner input is handled on Enter instead).
+  // Live search as the cashier types (scanner input is handled on Enter instead): from the items saved on this
+  // device, at once. The server is only asked when nothing matches (an item added in the last few minutes).
   useEffect(() => {
     const term = query.trim();
     if (term.length < 2 || looksLikeBarcode(term)) {
       setResults([]); // eslint-disable-line react-hooks/set-state-in-effect
       return;
     }
-    if (!isOnline) {
-      setResults(searchLocal(term));
-      return;
-    }
+    const saved = searchLocal(term);
+    setResults(saved);
+    if (saved.length > 0 || !isOnline) return;
     let active = true;
     setSearching(true);
     const timer = window.setTimeout(() => {
@@ -182,44 +170,25 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
         .searchItems(term)
         .then((items) => active && setResults(items))
         .catch((e: unknown) => {
-          if (!active) return;
-          if (e instanceof ApiError && e.status === 0) {
-            markOffline();
-            setResults(searchLocal(term));
-          } else setResults([]);
+          if (active && e instanceof ApiError && e.status === 0) markOffline();
         })
         .finally(() => active && setSearching(false));
     }, 250);
     return () => {
       active = false;
       window.clearTimeout(timer);
+      setSearching(false);
     };
   }, [query, isOnline, searchLocal, markOffline]);
 
   // First screen (Settings → Sales screen): favourites while nothing is typed.
   const showFavourites = policy.layout !== "barcode" && policy.favouritesMode !== "none";
-  // Read the offline snapshot through a ref: it refreshes often, and favourites only need it when offline.
-  const snapshotRef = useRef(offline.snapshot);
-  useEffect(() => {
-    snapshotRef.current = offline.snapshot;
-  }, [offline.snapshot]);
-  const loadFavourites = useCallback(() => {
-    if (!showFavourites) return;
-    const fromSnapshot = () => {
-      const snapshot = snapshotRef.current;
-      const byId = new Map((snapshot?.items ?? []).map((i) => [i.variantId, i]));
-      setFavourites((snapshot?.favouriteIds ?? []).flatMap((id) => byId.get(id) ?? []));
-    };
-    if (!isOnline) {
-      fromSnapshot();
-      return;
-    }
-    salesApi.favourites().then(setFavourites).catch(fromSnapshot);
-  }, [showFavourites, isOnline]);
-
-  useEffect(() => {
-    loadFavourites();
-  }, [loadFavourites]);
+  const favouriteIds = offline.snapshot?.favouriteIds;
+  const favourites = useMemo(() => {
+    if (!showFavourites) return [];
+    const byId = new Map((snapshotItems ?? []).map((i) => [i.variantId, i]));
+    return (favouriteIds ?? []).flatMap((id) => byId.get(id) ?? []);
+  }, [showFavourites, snapshotItems, favouriteIds]);
 
   const loadParked = useCallback(() => {
     salesApi
@@ -325,16 +294,18 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
         addItem(found.item, found.units);
         if (found.packName) notifications.show({ color: "tessera", message: `${found.packName}: ${found.units} bottles added` });
       };
-      const offlineScan = () => {
-        const found = scanLocal(term);
-        if (found) addScanned(found);
-        else {
-          notifications.show({ color: "red", message: "No item has this barcode." });
-          setQuery("");
-        }
+      // From the items saved on this device; the server is only asked about a barcode it does not have yet.
+      const saved = scanLocal(term);
+      if (saved) {
+        addScanned(saved);
+        return;
+      }
+      const notFound = () => {
+        notifications.show({ color: "red", message: "No item has this barcode." });
+        setQuery("");
       };
       if (!isOnline) {
-        offlineScan();
+        notFound();
         return;
       }
       try {
@@ -342,7 +313,7 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
       } catch (e) {
         if (e instanceof ApiError && e.status === 0) {
           markOffline();
-          offlineScan();
+          notFound();
           return;
         }
         notifications.show({ color: "red", message: e instanceof Error ? e.message : "Scan failed." });
@@ -442,8 +413,10 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
       await printSaleCopies(sale, link);
     })();
     // Then the cashier is signed out (the shift stays open). Offline, signing in again needs the server, so the till stays on.
-    if (isOnline) setSignOutIn(SIGN_OUT_SECONDS);
-    loadFavourites();
+    if (!sale.pendingSync) {
+      setSignOutIn(SIGN_OUT_SECONDS);
+      offline.takeFromShelf(lines);
+    }
     setLines([]);
     setCustomer(null);
     setMethod(null);
@@ -456,6 +429,10 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
     // A payment request or a picked payment needs the connection; a typed code is checked on sync.
     if (tenders.some((t) => t.method === "mpesa" && t.confirmationId)) {
       setPayError("The connection dropped. Ask the customer for the M-PESA code from their message, or take cash or card.");
+      return;
+    }
+    if (tenders.some((t) => t.method === "credit")) {
+      setPayError("The connection dropped. A sale on account needs it: try again in a moment, or take cash or card.");
       return;
     }
     const occurredAt = new Date().toISOString();
@@ -473,16 +450,22 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
         await payOffline(tenders, customerPin);
         return;
       }
+      // Cash and card sales can be saved on this device, so a slow connection does not hold the queue.
+      // M-PESA, account and manager-approved sales wait for the server's answer.
+      const quick = tenders.every((t) => t.method === "cash" || t.method === "card") && !approvals.stock && !lines.some((l) => l.approvalToken);
       finishSale(
-        await salesApi.completeSale({
-          clientId,
-          customerId: customer?.id ?? null,
-          customerPin,
-          stockApprovalToken: approvals.stock ?? null,
-          creditApprovalToken: approvals.credit ?? null,
-          lines: lines.map(toPayload),
-          tenders,
-        }),
+        await salesApi.completeSale(
+          {
+            clientId,
+            customerId: customer?.id ?? null,
+            customerPin,
+            stockApprovalToken: approvals.stock ?? null,
+            creditApprovalToken: approvals.credit ?? null,
+            lines: lines.map(toPayload),
+            tenders,
+          },
+          quick,
+        ),
       );
     } catch (e) {
       // Settings: selling more than the shelf holds, or on account over the limit, needs a manager; then send it again.

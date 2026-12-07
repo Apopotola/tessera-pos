@@ -1,7 +1,8 @@
-import { api, ensureCsrfCookie } from "@/api/client";
+import { api, ensureCsrfCookie, TILL_TIMEOUT_MS, withCsrfCookie } from "@/api/client";
 import { AUTH_URLS, AUTHORIZATION_URLS } from "@/api/urls";
 import type { AuthUser, ChangePasswordPayload, LoginPayload, MenuItem, MfaChallenge, MfaSetup, MfaStatus } from "@/types/auth";
 import type { ManagedUser, UserPayload, UsersList } from "@/types/users";
+import { getTillToken } from "@/utils/tillDevice";
 
 export const authApi = {
   /** Signed in, or a two-step code is needed first. */
@@ -21,12 +22,10 @@ export const authApi = {
   lockTill: (reason: "idle" | "manual") => api.post<null>(AUTH_URLS.tillLock, { reason }),
   unlockTill: (userId: number, pin: string) => api.post<AuthUser>(AUTH_URLS.tillUnlock, { userId, pin }),
   /** Till sign-in by PIN alone (the server finds whose PIN it is); the device token header is added by the API client. */
-  async pinLogin(pin: string): Promise<AuthUser> {
-    await ensureCsrfCookie();
-    return api.post<AuthUser>(AUTH_URLS.pinLogin, { pin });
-  },
+  pinLogin: (pin: string) => withCsrfCookie(() => api.post<AuthUser>(AUTH_URLS.pinLogin, { pin })),
   logout: () => api.post<null>(AUTH_URLS.logout),
-  me: () => api.get<AuthUser>(AUTH_URLS.me),
+  /** On a paired till a slow answer must not hold the screen back: it can start from its saved session. */
+  me: () => api.get<AuthUser>(AUTH_URLS.me, undefined, getTillToken() ? TILL_TIMEOUT_MS : undefined),
 };
 
 export const authorizationApi = {

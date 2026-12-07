@@ -41,7 +41,8 @@ RUN rm -rf .env tests Modules/*/tests \
 # ---------- 4. Runtime ----------
 FROM php-base
 RUN apk add --no-cache nginx supervisor nodejs postgresql-client gettext tini \
- && mkdir -p /run/nginx /var/log/supervisor
+ && mkdir -p /run/nginx /var/log/supervisor \
+ && chown -R www-data:www-data /var/lib/nginx
 
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-tessera.ini
 COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-tessera.conf

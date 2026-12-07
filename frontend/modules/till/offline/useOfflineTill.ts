@@ -39,7 +39,8 @@ export function useOfflineTill(tillId: number, userId: number | undefined) {
     let active = true;
     void Promise.all([offlineGet<TillSnapshot>(snapshotKey), offlineGet<QueuedEntry[]>(queueKey), offlineGet<string[]>(codesKey)]).then(([snap, saved, codes]) => {
       if (!active) return;
-      if (snap) setSnapshot(snap);
+      // A fresh copy that arrived first wins.
+      if (snap) setSnapshot((current) => current ?? snap);
       setUsedCodes(codes ?? []);
       queueRef.current = saved ?? [];
       setQueue(queueRef.current);
@@ -97,6 +98,7 @@ export function useOfflineTill(tillId: number, userId: number | undefined) {
       const fresh = await salesApi.tillCatalogue();
       setSnapshot(fresh);
       await offlineSet(snapshotKey, fresh);
+      keepPhotos(fresh.items);
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) setOnline(false);
     }
@@ -135,6 +137,19 @@ export function useOfflineTill(tillId: number, userId: number | undefined) {
     return `OFFLINE-${tillId}-${String(n).padStart(4, "0")}`;
   }, [tillId]);
 
+  /** Shelf stock on this device drops with each sale, so the till shows sensible numbers until the next refresh. */
+  const takeFromShelf = useCallback(
+    (lines: SalePayload["lines"]) => {
+      if (!snapshot) return;
+      const sold = new Map<number, number>();
+      lines.filter((l) => l.unit === "bottle").forEach((l) => sold.set(l.variantId, (sold.get(l.variantId) ?? 0) + l.quantity));
+      const next = { ...snapshot, items: snapshot.items.map((i) => (sold.has(i.variantId) ? { ...i, onFloor: i.onFloor - (sold.get(i.variantId) ?? 0) } : i)) };
+      setSnapshot(next);
+      void offlineSet(snapshotKey, next);
+    },
+    [snapshot, snapshotKey],
+  );
+
   const enqueueSale = useCallback(
     async (payload: SalePayload, totalCents: number) => {
       if (!userId) throw new Error("No cashier signed in.");
@@ -149,17 +164,10 @@ export function useOfflineTill(tillId: number, userId: number | undefined) {
         ...queueRef.current,
         { kind: "sale", clientId: payload.clientId, userId, localNumber, totalCents, queuedAt: new Date().toISOString(), payload, status: "pending", error: null },
       ]);
-      // Shelf stock on this device drops too, so the till keeps showing sensible numbers.
-      if (snapshot) {
-        const sold = new Map<number, number>();
-        payload.lines.filter((l) => l.unit === "bottle").forEach((l) => sold.set(l.variantId, (sold.get(l.variantId) ?? 0) + l.quantity));
-        const next = { ...snapshot, items: snapshot.items.map((i) => (sold.has(i.variantId) ? { ...i, onFloor: i.onFloor - (sold.get(i.variantId) ?? 0) } : i)) };
-        setSnapshot(next);
-        void offlineSet(snapshotKey, next);
-      }
+      takeFromShelf(payload.lines);
       return localNumber;
     },
-    [userId, nextLocalNumber, saveQueue, snapshot, snapshotKey, usedCodes, codesKey],
+    [userId, nextLocalNumber, saveQueue, takeFromShelf, usedCodes, codesKey],
   );
 
   const enqueueVoid = useCallback(
@@ -247,9 +255,12 @@ export function useOfflineTill(tillId: number, userId: number | undefined) {
   );
   const othersWaiting = queue.filter((q) => q.userId !== userId && q.kind === "sale").length;
 
-  // Send as soon as the connection is back (and whenever something new is queued online).
+  // Send as soon as the connection is back (and whenever something new is queued online); if the server was busy, again shortly.
   useEffect(() => {
-    if (online && loaded && pending > 0) void sync();
+    if (!online || !loaded || pending === 0) return;
+    void sync();
+    const timer = window.setInterval(() => void sync(), 30_000);
+    return () => window.clearInterval(timer);
   }, [online, loaded, pending, sync]);
 
   return {
@@ -258,6 +269,7 @@ export function useOfflineTill(tillId: number, userId: number | undefined) {
     snapshot,
     search,
     scan,
+    takeFromShelf,
     enqueueSale,
     enqueueVoid,
     sync,
@@ -273,6 +285,13 @@ export function useOfflineTill(tillId: number, userId: number | undefined) {
     /** Anything of this cashier's not yet on the server (blocks ending the shift). */
     unsynced: mine.length,
   };
+}
+
+/** Asks the service worker (public/sw.js, production only) to keep every product photo on the device. */
+function keepPhotos(items: TillItem[]) {
+  if (!("serviceWorker" in navigator)) return;
+  const urls = [...new Set(items.flatMap((i) => i.imageUrl ?? []))];
+  void navigator.serviceWorker.ready.then((registration) => registration.active?.postMessage({ type: "keep-photos", urls }));
 }
 
 export type OfflineTill = ReturnType<typeof useOfflineTill>;
