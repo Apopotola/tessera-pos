@@ -211,3 +211,19 @@ docker exec -i tessera-pos-demo-db-1 pg_restore -U tessera -d tessera_pos --clea
 ```
 
 > **Important:** These backups are on the same server as the shop, so losing the server loses them too. At least once a week, copy the latest `db-*.dump` somewhere else, for example with `scp` to your own computer, or take a snapshot in your hosting provider's control panel.
+
+## 8. Fresh start after practice (VPS with Docker)
+
+When the shop is already set up but **every** sale so far was practice, `docker/fresh-start.sh` starts it clean without setting it up again. Never use it once real sales exist.
+
+- **Kept:** products, prices, tots, photos, buying costs, suppliers, customers (and credit limits), promotions, licences, staff, PINs, tills and settings.
+- **Starts empty:** sales, payments, shifts and cash-ups, held bills, stock quantities and history, purchasing paperwork, expenses, account balances, alerts and the audit log. Receipt and document numbers start at 1 again.
+- **Nothing is deleted.** The practice database is dumped to `~/backups/tessera-practice/` and stays on the server as `tessera_pos_practice_<date>`. The shop moves to a new database only after every table has been compared.
+
+```bash
+sh docker/fresh-start.sh check   # what is in the live database; changes nothing
+sh docker/fresh-start.sh run     # asks you to type FRESH START; the app is offline for a few minutes
+sh docker/fresh-start.sh undo    # puts the practice data back
+```
+
+Before `run`, make sure no till is selling or still has offline sales to send. Afterwards, enter the opening quantities with a stock count.
