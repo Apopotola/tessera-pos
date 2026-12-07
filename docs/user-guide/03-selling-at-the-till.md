@@ -23,13 +23,13 @@ To stop a lost or stolen computer from selling, the owner clicks **Disconnect** 
 
 ## Signing in and starting the shift
 
-![Figure 3.2: "Who's on the till?"](images/till/02-whos-on-the-till.png)
+![Figure 3.2: The till is ready for a cashier to sign in](images/till/02-sign-in.png)
 
-1. Tap your name **(1)**.
+1. Type your four-digit PIN on the keypad **(1)** or the keyboard. There is no list of names: the PIN alone tells the till who you are.
 
 ![Figure 3.3: Entering the PIN](images/till/03-enter-pin.png)
 
-2. Type your four-digit PIN on the keypad or the keyboard. A dot fills in for each digit **(1)**.
+2. A dot fills in for each digit **(1)**. If you make a mistake, tap **Clear** and start again.
 3. Tap **Start shift**. If you already have a shift open on this till, you carry on where you left off.
 
 > **Common mistake:** A cashier can have only one shift open at a time. If the till says *You still have an open shift on Till 1*, go back to that till, or end that shift first.
@@ -160,7 +160,7 @@ The till shows the change to give in large figures, and the receipt. Two receipt
 
 Each copy is its own print job, so the printer cuts between them. The cashier does not choose how many receipts to print. Both carry the shop's name as a faint watermark, so a photocopy or a fake stands out.
 
-Ten seconds later the cashier is **signed out** and the till goes back to *Who's on the till?*; the shift stays open, and the next sale starts with the cashier's PIN. Tap **Done · sign out (3)** to sign out straight away, or **Share receipt (2)** to send the customer a link (this gives you a minute before the sign-out). If the till is offline it does not sign out, because signing in again needs the server: tap **Next customer** instead.
+Ten seconds later the cashier is **signed out** and the till goes back to *Enter your PIN*; the shift stays open, and the next sale starts with the cashier's PIN. Tap **Done · sign out (3)** to sign out straight away, or **Share receipt (2)** to send the customer a link (this gives you a minute before the sign-out). If the till is offline it does not sign out, because signing in again needs the server: tap **Next customer** instead.
 
 To print a lost receipt again, use **Return / reprint** in the till menu (chapter 4).
 
@@ -182,7 +182,7 @@ When a customer goes back to fetch something, park their sale and serve the next
 
 ![Figure 3.18: Recalling a parked sale](images/till/18-recall-parked.png)
 
-To bring it back, tap **1 parked sale — recall** above *Complete sale*, or **Recall parked** in the till menu, and tap the sale **(1)**.
+To bring it back, tap **1 parked sale — recall** above *Complete sale*, or **Recall parked** in the till menu, and tap the sale **(1)**. You see only the sales you parked yourself; a manager sees everyone's.
 
 ## Removing everything: Void
 

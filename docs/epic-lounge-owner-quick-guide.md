@@ -3,7 +3,7 @@
 For **Brian**, the owner. Keep it next to the computer. What to check every day, every week and every month, how to do the common jobs, and what to do when something goes wrong.
 
 - **Back office:** https://pos.tesseratech.co.ke (sign in with your email and password)
-- **Till:** https://pos.tesseratech.co.ke/till (staff sign in with their name and PIN)
+- **Till:** https://pos.tesseratech.co.ke/till (staff sign in with their PIN)
 - **Help:** Tessera support, `support@tesseratech.co.ke`
 
 The full instructions for every screen are in the **Epic Lounge User Guide**.

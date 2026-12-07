@@ -72,9 +72,8 @@ await till.getByRole("option", { name: named(SHOP.branch) }).click();
 await till.getByLabel("Till name").fill("Till 1");
 await till.getByLabel("Location").fill("Main counter");
 await button("Set up till").click();
-await till.getByRole("heading", { name: "Who's on the till?" }).waitFor();
+await till.getByRole("heading", { name: "Enter your PIN" }).waitFor();
 await settle(till);
-await button(/Otieno/).click();
 await typePin(till, "2580");
 await till.keyboard.press("Enter");
 const empty = till.getByText("Cart is empty");
@@ -125,7 +124,7 @@ await settle(till, 800);
 await till.waitForFunction(() => window.__prints.length >= 2);
 await till.evaluate(() => window.__prints.pop());
 await paper("06-the-receipt");
-await signBackIn(till, /Otieno/, "2580");
+await signBackIn(till, "2580");
 
 // ---------------------------------------------------------------- 2. Swapping a drink before paying
 await add("Captain Morgan", "CM-750");

@@ -7,7 +7,7 @@ There are two ways in:
 | Who | Where they sign in | How |
 | --- | --- | --- |
 | Owner, admin, branch manager, storekeeper, accountant | The **back office** | Email or phone number, and a password |
-| Cashier | The **till** | Tap their name and enter a four-digit PIN |
+| Cashier | The **till** | Enter their own four-digit PIN |
 
 The examples in this guide use **Spanish Wines & Spirits** at Kobil Imara Daima, with a second branch in Westlands. The people, phone numbers and KRA PINs in the pictures are made up.
 

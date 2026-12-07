@@ -47,7 +47,7 @@ The main steps (purple, and the till in amber) follow a business day from left t
 | --- | --- | --- | --- | --- |
 | POS Till | POS Till | Till launcher page | Ow, Ad, BM, Ca, TS | Opens the full-screen till on this computer. |
 | POS Till | — | Set up this device as a till (branch, till name, location, opening float) | Ow, Ad, TS (manager sign-in) | One-time pairing of a computer as a till. |
-| POS Till | — | Who's on the till? (choose name, PIN pad, start shift) | Ca, BM, Ow… (anyone with a PIN and selling rights) | Cashier sign-in by PIN; starts or resumes the shift. |
+| POS Till | — | Enter your PIN (PIN pad, start shift) | Ca, BM, Ow… (anyone with a PIN and selling rights) | Cashier sign-in by PIN; starts or resumes the shift. |
 | POS Till | — | Selling screen: search/scan, favourites (best sellers), cart, quantity, customer, totals, Pay | Ca and above | Making sales. |
 | POS Till | — | Line edit (quantity, discount, price change) + Manager approval (manager PIN) | Ca (within limit); manager approves beyond | Discounts, price overrides, removing items. |
 | POS Till | — | Age check | Ca | Confirm the customer is 18 or over (setting). |
@@ -177,7 +177,7 @@ The small "N" badge in the bottom-left corner appears only in development mode. 
 
 ![Figure 36: A computer that is not yet a till](images/inventory/35-till-device-not-set-up.png)
 ![Figure 37: Setting up the computer as a till (manager signed in)](images/inventory/36-till-set-up-form.png)
-![Figure 38: Who's on the till? The cashier enters a PIN](images/inventory/37-till-pin-screen.png)
+![Figure 38: The cashier signs in with a PIN](images/inventory/37-till-pin-screen.png)
 ![Figure 39: Selling screen with this week's best sellers](images/inventory/38-till-selling-screen-best-sellers.png)
 ![Figure 40: Searching for a product](images/inventory/39-till-search-results.png)
 ![Figure 41: Two bottles of wine with the promotion applied](images/inventory/40-till-cart-with-promotion.png)

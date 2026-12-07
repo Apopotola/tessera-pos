@@ -35,7 +35,7 @@ Every person gets their own account. The list shows each person's role, branches
 The **⋯** button on each person has:
 
 - **Edit:** change the name, role, branches, or untick **Account active** when someone leaves. Their history is kept.
-- **Set till PIN** / **Change till PIN:** a four-digit PIN for signing in at the till. Type it twice.
+- **Set till PIN** / **Change till PIN:** a four-digit PIN for signing in at the till. Type it twice. Two people cannot have the same PIN, because the PIN alone says who is signing in.
 - **Reset two-step login:** if someone has lost their phone.
 
 > **Important:** When someone leaves, make the account inactive the same day. Never share an account.

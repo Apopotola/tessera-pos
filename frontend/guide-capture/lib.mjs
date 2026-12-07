@@ -109,11 +109,10 @@ export async function typePin(page, pin) {
 }
 
 /** After a sale the till signs the cashier out; they sign back in to carry on (the shift stays open). */
-export async function signBackIn(page, cashier, pin) {
+export async function signBackIn(page, pin) {
   const done = page.getByRole("dialog", { name: /Sale .* complete/ });
   if (await done.isVisible().catch(() => false)) await done.getByRole("button", { name: "Done · sign out" }).click();
-  await page.getByRole("heading", { name: "Who's on the till?" }).waitFor();
-  await page.getByRole("button", { name: cashier }).first().click();
+  await page.getByRole("heading", { name: "Enter your PIN" }).waitFor();
   await typePin(page, pin);
   await page.keyboard.press("Enter");
   await page.getByText("Cart is empty").waitFor();

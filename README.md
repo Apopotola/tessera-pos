@@ -120,7 +120,7 @@ Owner, Admin and Tessera Support accounts use **two-step login**: the first sign
 
 1. On the till device, open **http://localhost:3010/till** and choose **Manager sign in**.
 2. Sign in as the owner or a manager with branch-management rights, then name the till (e.g. *Till 1 · Main counter*) and its opening float.
-3. The manager is signed out and the device shows **Who's on the till?**. Cashiers tap their name, enter their PIN and start their shift.
+3. The manager is signed out and the device shows **Enter your PIN**. Cashiers type their PIN (there is no list of names) and start their shift. Each PIN belongs to one person.
 
 Lost or replaced device: **Administration → Branches → Tills → Disconnect**. Staff and PINs: **Administration → Users & roles**.
 

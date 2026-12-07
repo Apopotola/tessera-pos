@@ -222,7 +222,7 @@ Train **by doing**: the trainee holds the mouse or the screen, you talk. Each se
 
 | # | Teach | Show them |
 | --- | --- | --- |
-| 1 | **Sign in** | Tap your name → PIN → *Start shift*. One open shift per person. |
+| 1 | **Sign in** | Type your PIN → *Start shift*. One open shift per person. |
 | 2 | **Find drinks** | Scan the barcode, or type part of the name, or tap a category chip. Card numbers show stock left. |
 | 3 | **Tots** | Tap the tot button on a spirit's card. |
 | 4 | **Change quantity, remove** | Tap the line → quantity, *Remove item*. |

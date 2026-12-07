@@ -44,11 +44,10 @@ await shot(till, F, "01-set-up-till", [
   [button("Set up till"), 4],
 ]);
 await button("Set up till").click();
-await till.getByRole("heading", { name: "Who's on the till?" }).waitFor();
+await till.getByRole("heading", { name: "Enter your PIN" }).waitFor();
 await settle(till);
-await shot(till, F, "02-whos-on-the-till", [[button(/Otieno/), 1]]);
+await shot(till, F, "02-sign-in", [[till.locator(".mantine-SimpleGrid-root"), 1]]);
 
-await button(/Otieno/).click();
 await typePin(till, "25");
 await shot(till, F, "03-enter-pin", [[till.locator("[aria-label*='digits entered']"), 1, { box: false }]]);
 await typePin(till, "80");
@@ -164,7 +163,7 @@ await done.getByRole("button", { name: "Share receipt" }).click();
 await settle(till, 1500);
 await shot(till, F, "16-share-receipt", [[till.getByRole("dialog").last(), 1, { box: false }]]);
 await escape();
-await signBackIn(till, /Otieno/, "2580");
+await signBackIn(till, "2580");
 
 // Parking a sale and recalling it.
 await search.fill("Tusker");

@@ -58,14 +58,12 @@ await till.getByRole("option", { name: named(SHOP.second || SHOP.branch) }).clic
 await till.getByLabel("Till name").fill(SHOP.second ? "Till 1" : "Till 2");
 await till.getByLabel("Location").fill(SHOP.second ? "Front counter" : "Bar counter");
 await till.getByRole("button", { name: "Set up till" }).click();
-await till.getByRole("heading", { name: "Who's on the till?" }).waitFor();
+await till.getByRole("heading", { name: "Enter your PIN" }).waitFor();
 
-await till.getByRole("button", { name: /Amina/ }).click();
 await typePin(till, "36");
 await shot(till, F, "07-till-cashier-signs-in", [
-  [till.getByRole("button", { name: /Amina/ }), 1],
-  [till.locator("[aria-label*='digits entered']"), 2, { box: false }],
-  [till.getByRole("button", { name: "Start shift" }), 3],
+  [till.locator("[aria-label*='digits entered']"), 1, { box: false }],
+  [till.getByRole("button", { name: "Start shift" }), 2],
 ]);
 await typePin(till, "91");
 await till.keyboard.press("Enter");
@@ -118,7 +116,7 @@ await shot(till, F, "11-sale-complete-receipt", [
   [done.getByText(/receipts sent to the printer|No receipt printer/), 2],
   [done.getByRole("button", { name: "Done · sign out" }), 3],
 ]);
-await signBackIn(till, /Amina/, "3691");
+await signBackIn(till, "3691");
 
 // ---------------------------------------------------------------- 5–6: what changed elsewhere (owner)
 await open(office, "/compliance/etims");

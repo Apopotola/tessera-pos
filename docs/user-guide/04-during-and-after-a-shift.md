@@ -68,7 +68,7 @@ Till menu → **Lock screen (keeps the sale)** locks the till while you step awa
 
 ## Handing over: switch cashier
 
-Till menu → **Switch cashier** goes back to *Who's on the till?* without ending your shift, so another cashier can sign in with their own PIN. The sale must be empty first (complete, park or clear it).
+Till menu → **Switch cashier** goes back to *Enter your PIN* without ending your shift, so another cashier can sign in with their own PIN. The sale must be empty first (complete, park or clear it).
 
 > **Common mistake:** Selling on someone else's shift. Each sale and every shilling in the drawer belongs to the cashier who is signed in. Always switch cashier, never "just use" the open screen.
 
@@ -76,9 +76,9 @@ Till menu → **Switch cashier** goes back to *Who's on the till?* without endin
 
 When waiters sell at the same time and all money goes to one counter, turn on **Settings → Sales → All waiters share one till** (for the whole business, a branch or one till).
 
-- **One open till for the day.** The first person to sign in opens it with the float. Every other waiter taps their card, enters their PIN and presses **Sign in**: they join the open till instead of starting a shift of their own.
+- **One open till for the day.** The first person to sign in opens it with the float. Every other waiter enters their PIN and presses **Sign in**: they join the open till instead of starting a shift of their own.
 - **Every sale shows who made it.** The receipt, Sales and the reports name the waiter who signed in for that sale.
-- **Open bills by table.** Take the order, then press **Save to table** and type the table (e.g. *Table 4*). The bill stays open and the waiter is signed out for the next one. To add more, open the till menu → **Open table bills**, pick the table, add the items and **Save to table** again (the table name is kept). When the table is done, open the bill and take payment as usual.
+- **Open bills by table.** Take the order, then press **Save to table** and type the table (e.g. *Table 4*). The bill stays open and the waiter is signed out for the next one. To add more, open the till menu → **Open table bills**, pick the table, add the items and **Save to table** again (the table name is kept). Waiters see only their own table bills; a manager sees them all. When the table is done, open the bill and take payment as usual.
 - **Only a manager closes the till.** Waiters see **Sign out** instead of *End shift*. At closing, a manager signs in and chooses Till menu → **Close the till and count**. All table bills must be paid (or cleared) first.
 
 ### Keeping the till open: till summary and cash checks
@@ -112,7 +112,7 @@ The till then shows:
 | **Counted (2)** | What you counted |
 | **Variance / Short / Over (3)** | The difference. Zero means the drawer balances. |
 
-If the drawer is short or over, the cashier must type **why** before finishing (for example *Gave KES 100 too much change to a customer*). Tap **Done**. The till goes back to *Who's on the till?*.
+If the drawer is short or over, the cashier must type **why** before finishing (for example *Gave KES 100 too much change to a customer*). Tap **Done**. The till goes back to *Enter your PIN*.
 
 **What changes elsewhere:** the cash-up waits for a manager's sign-off under **Sales & Shifts → Shifts & cash-ups** (chapter 5). A shortage is shown on the dashboard and sent as an alert.
 

@@ -2,7 +2,7 @@
 
 For **Brian** and the managers. The till at Epic Lounge can stay open all the time, and you can still count the cash every day. Waiters keep selling while you check.
 
-- **Till:** https://pos.tesseratech.co.ke/till (managers sign in with their name and PIN)
+- **Till:** https://pos.tesseratech.co.ke/till (managers sign in with their PIN)
 - **Back office:** https://pos.tesseratech.co.ke
 - **Help:** Tessera support, `support@tesseratech.co.ke`
 

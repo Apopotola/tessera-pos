@@ -54,6 +54,7 @@ These are hidden in the system or not built. Leave them out of the client guide 
 
 ## Found while capturing (not changed)
 
+- The Epic Lounge edition's other till pictures date from 1 November 2026: *Sale complete* still shows **Print receipt** and **Next customer**, while the text describes the two automatic receipts and the sign-out. Retake them with the next full capture. Only the sign-in pictures were retaken on 7 December 2026.
 - The inputs on the Settings screen have no accessible label (the label is plain text beside the box). Screen readers cannot name them. Low priority.
 
 ## Decisions for the guide

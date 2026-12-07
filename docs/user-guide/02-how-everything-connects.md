@@ -72,11 +72,10 @@ Stock comes in through a **purchase order**: a list of what you are ordering fro
 
 A till is set up once: a manager signs in on the till computer, names the till and sets its **opening float**. After that, cashiers sign in with their PIN. Signing in starts the shift with that float.
 
-![Figure 2.8: "Who's on the till?": the cashier picks her name and enters her PIN](images/overview/07-till-cashier-signs-in.png)
+![Figure 2.8: The cashier signs in with her PIN](images/overview/07-till-cashier-signs-in.png)
 
-1. Tap your name **(1)**.
-2. Enter your four-digit PIN on the keypad. The dots **(2)** fill in as you type.
-3. Tap **Start shift (3)**.
+1. Enter your four-digit PIN on the keypad. The dots **(1)** fill in as you type. The PIN alone tells the till who you are.
+2. Tap **Start shift (2)**.
 
 **What changes elsewhere:** the shift appears as open on the owner's dashboard (Shifts open now) with its float.
 
