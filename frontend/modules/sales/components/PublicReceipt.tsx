@@ -12,6 +12,7 @@ import QueryState from "@/components/shared/QueryState";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { TENDER_LABELS } from "@/types/sales";
 import { formatKes } from "@/utils/money";
+import { ReceiptItems } from "@/modules/sales/components/Receipt";
 import classes from "./Receipt.module.css";
 
 /**
@@ -55,17 +56,7 @@ export default function PublicReceipt({ token }: { token: string }) {
                 {sale.customerPin && <Row label="Customer PIN" value={sale.customerPin} />}
                 <div className={classes.rule} />
 
-                {sale.lines.map((line, i) => (
-                  <div key={i} className={classes.line}>
-                    <div>
-                      {line.displayName}
-                      {line.unit === "tot" && ` (tot ${line.totMl}ml)`}
-                    </div>
-                    <Row label={`${line.quantity} × ${formatKes(line.unitPriceCents)}`} value={formatKes(line.quantity * line.unitPriceCents)} />
-                    {line.promotionDiscountCents > 0 && <Row label={`  ${line.promotionName ?? "Promotion"}`} value={`-${formatKes(line.promotionDiscountCents)}`} />}
-                    {line.discountCents > 0 && <Row label="  Discount" value={`-${formatKes(line.discountCents)}`} />}
-                  </div>
-                ))}
+                <ReceiptItems items={sale.lines.map((line) => ({ ...line, name: line.displayName }))} />
 
                 <div className={classes.rule} />
                 {sale.discountCents > 0 && <Row label="You saved" value={formatKes(sale.discountCents)} />}

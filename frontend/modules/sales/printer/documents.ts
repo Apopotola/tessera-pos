@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import { EscPos, type PaperColumns } from "@/modules/sales/printer/escpos";
+import { EscPos, type PaperColumns, tableRow } from "@/modules/sales/printer/escpos";
 import { type ReceiptSettings, type Sale, TENDER_LABELS, type TillSummary } from "@/types/sales";
 
 /**
@@ -23,6 +23,38 @@ export function amount(cents: number): string {
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return `${sign}${whole}.${String(abs % 100).padStart(2, "0")}`;
+}
+
+type PricedLine = Pick<Sale["lines"][number], "quantity" | "unitPriceCents" | "discountCents" | "promotionDiscountCents">;
+
+/** Figures for the items table: whole shillings print without ".00", unless some line has cents (then all show them). */
+export function lineAmount(lines: PricedLine[]): (cents: number) => string {
+  const whole = lines.every((l) => [l.unitPriceCents, l.discountCents, l.promotionDiscountCents].every((c) => c % 100 === 0));
+  return (cents) => (whole ? amount(cents).slice(0, -3) : amount(cents));
+}
+
+/** The items as a bold table: Qty, Item, Price, Amount. Narrow 58 mm paper has the price under the item instead. */
+function items(p: EscPos, lines: Sale["lines"]): void {
+  const money = lineAmount(lines);
+  const withPrice = p.width === 48;
+  const widest = (texts: string[]) => Math.max(...texts.map((t) => t.length));
+  const quantityWidth = widest(["Qty", ...lines.map((l) => String(l.quantity))]);
+  const priceWidth = widest(["Price", ...lines.map((l) => money(l.unitPriceCents))]);
+  const amountWidth = widest(["Amount", ...lines.flatMap((l) => [money(l.quantity * l.unitPriceCents), money(-l.discountCents), money(-l.promotionDiscountCents)])]);
+  const row = (quantity: string, item: string, price: string, total: string) =>
+    p.lines(tableRow(quantity, item, withPrice ? [[price, priceWidth], [total, amountWidth]] : [[total, amountWidth]], quantityWidth, p.width));
+
+  p.bold(true);
+  row("Qty", "Item", "Price", "Amount");
+  p.rule();
+  for (const line of lines) {
+    const name = line.unit === "tot" ? `${line.variant.displayName} (tot ${line.totMl}ml)` : line.variant.displayName;
+    row(String(line.quantity), name, money(line.unitPriceCents), money(line.quantity * line.unitPriceCents));
+    if (!withPrice && line.quantity > 1) row("", `@ ${money(line.unitPriceCents)}`, "", "");
+    if (line.promotionDiscountCents > 0) row("", line.promotion?.name ?? "Promotion", "", money(-line.promotionDiscountCents));
+    if (line.discountCents > 0) row("", "Discount", "", money(-line.discountCents));
+  }
+  p.bold(false);
 }
 
 function header(p: EscPos, business: string, branch: string, receipt: ReceiptSettings, logo: Uint8Array | null): void {
@@ -78,16 +110,11 @@ export function receiptBytes(sale: Sale, options: ReceiptPrintOptions = {}): Uin
   if (sale.customerPin) p.row("Customer PIN", sale.customerPin);
   p.rule();
 
-  for (const line of sale.lines) {
-    p.paragraph(line.unit === "tot" ? `${line.variant.displayName} (tot ${line.totMl}ml)` : line.variant.displayName);
-    p.row(`${line.quantity} x ${amount(line.unitPriceCents)}`, amount(line.quantity * line.unitPriceCents));
-    if (line.promotionDiscountCents > 0) p.row(line.promotion?.name ?? "Promotion", `-${amount(line.promotionDiscountCents)}`, 2);
-    if (line.discountCents > 0) p.row("Discount", `-${amount(line.discountCents)}`, 2);
-  }
+  items(p, sale.lines);
 
   p.rule("=");
   if (sale.discountCents > 0) p.row("You saved", amount(sale.discountCents));
-  p.bold(true).row("TOTAL", `KES ${amount(sale.totalCents)}`).bold(false);
+  p.bold(true).tall(true).row("TOTAL", `KES ${amount(sale.totalCents)}`).tall(false).bold(false);
   p.rule("=");
   for (const t of bill ? [] : sale.tenders.filter((t) => t.amountCents > 0)) {
     p.row(`${TENDER_LABELS[t.method]}${t.reference ? ` ${t.reference}` : ""}`, amount(t.method === "cash" ? (t.tenderedCents ?? t.amountCents) : t.amountCents));

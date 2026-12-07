@@ -2,12 +2,66 @@
 
 import dayjs from "dayjs";
 import { QRCodeSVG } from "qrcode.react";
+import { Fragment } from "react";
 import { createPortal } from "react-dom";
-import { COPY_LABEL, type ReceiptCopyFor } from "@/modules/sales/printer/documents";
+import { COPY_LABEL, lineAmount, type ReceiptCopyFor } from "@/modules/sales/printer/documents";
 import { type Sale, TENDER_LABELS } from "@/types/sales";
 import { formatKes } from "@/utils/money";
 import classes from "./Receipt.module.css";
 
+export interface ReceiptItem {
+  name: string;
+  unit: string;
+  totMl: number | null;
+  quantity: number;
+  unitPriceCents: number;
+  discountCents: number;
+  promotionDiscountCents: number;
+  promotionName: string | null | undefined;
+}
+
+/** The items as a bold table. On narrow 58 mm paper the unit price sits under the item instead of in its own column. */
+export function ReceiptItems({ items, narrow = false }: { items: ReceiptItem[]; narrow?: boolean }) {
+  const money = lineAmount(items);
+  const extra = (label: string, value: string) => (
+    <tr className={classes.extra}>
+      <td />
+      <td colSpan={narrow ? 1 : 2}>{label}</td>
+      <td className={classes.figure}>{value}</td>
+    </tr>
+  );
+
+  return (
+    <table className={classes.items}>
+      <thead>
+        <tr>
+          <th>Qty</th>
+          <th className={classes.item}>Item</th>
+          {!narrow && <th className={classes.figure}>Price</th>}
+          <th className={classes.figure}>Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item, i) => (
+          <Fragment key={i}>
+            <tr>
+              <td>{item.quantity}</td>
+              <td className={classes.item}>
+                {item.name}
+                {item.unit === "tot" && ` (tot ${item.totMl}ml)`}
+              </td>
+              {!narrow && <td className={classes.figure}>{money(item.unitPriceCents)}</td>}
+              <td className={classes.figure}>{money(item.quantity * item.unitPriceCents)}</td>
+            </tr>
+            {narrow && item.quantity > 1 && extra(`@ ${money(item.unitPriceCents)}`, "")}
+            {item.promotionDiscountCents > 0 && extra(item.promotionName ?? "Promotion", money(-item.promotionDiscountCents))}
+            {item.discountCents > 0 && extra("Discount", money(-item.discountCents))}
+          </Fragment>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 const PAPER = { "58mm": classes.paper58, "80mm": "", a4: classes.paperA4 } as const;
 
@@ -93,32 +147,10 @@ export default function Receipt({ sale, copy = false, bill = false, copyFor, lin
       )}
       <div className={classes.rule} />
 
-      {sale.lines.map((line) => (
-        <div key={line.id} className={classes.line}>
-          <div>
-            {line.variant.displayName}
-            {line.unit === "tot" && ` (tot ${line.totMl}ml)`}
-          </div>
-          <div className={classes.row}>
-            <span>
-              {line.quantity} × {formatKes(line.unitPriceCents)}
-            </span>
-            <span>{formatKes(line.quantity * line.unitPriceCents)}</span>
-          </div>
-          {line.promotionDiscountCents > 0 && (
-            <div className={classes.row}>
-              <span>&nbsp;&nbsp;{line.promotion?.name ?? "Promotion"}</span>
-              <span>-{formatKes(line.promotionDiscountCents)}</span>
-            </div>
-          )}
-          {line.discountCents > 0 && (
-            <div className={classes.row}>
-              <span>&nbsp;&nbsp;Discount</span>
-              <span>-{formatKes(line.discountCents)}</span>
-            </div>
-          )}
-        </div>
-      ))}
+      <ReceiptItems
+        narrow={receipt.paperSize === "58mm"}
+        items={sale.lines.map((line) => ({ ...line, name: line.variant.displayName, promotionName: line.promotion?.name }))}
+      />
 
       <div className={classes.doubleRule} />
       {sale.discountCents > 0 && (

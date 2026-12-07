@@ -77,6 +77,16 @@ export function columns(left: string, right: string, width: number, indent = 0):
   return [...labels.map((l) => pad + l), pad + last, " ".repeat(Math.max(width - value.length, 0)) + value];
 }
 
+/**
+ * One table row: quantity, item (wrapped within its own column), then right-aligned figures.
+ * `figures` pairs each text with its column width.
+ */
+export function tableRow(quantity: string, item: string, figures: [text: string, width: number][], quantityWidth: number, width: number): string[] {
+  const right = figures.map(([text, w]) => ` ${toAscii(text).padStart(w)}`).join("");
+  const room = width - quantityWidth - 1 - right.length;
+  return wrap(item, room).map((part, i) => (i === 0 ? `${quantity.padEnd(quantityWidth)} ${part.padEnd(room)}${right}` : `${" ".repeat(quantityWidth + 1)}${part}`));
+}
+
 export class EscPos {
   private readonly bytes: number[] = [];
 
@@ -100,6 +110,11 @@ export class EscPos {
   /** Double width and height for the business name and the total. */
   large(on: boolean): this {
     return this.raw(GS, 0x21, on ? 0x11 : 0x00);
+  }
+
+  /** Double height only: stands out but keeps the columns. */
+  tall(on: boolean): this {
+    return this.raw(GS, 0x21, on ? 0x01 : 0x00);
   }
 
   /** White on black, for the copy banner. */

@@ -122,6 +122,30 @@ test("80 mm paper uses 48 columns; a reprint is marked as a copy", () => {
   expect(lines).toContain("*** COPY ***");
 });
 
+test("items print as an aligned bold table; whole shillings drop the cents", () => {
+  const wide = receiptBytes({ ...sale, receipt: { ...receipt, paperSize: "80mm" } });
+  const lines = printed(wide);
+  const head = lines.findIndex((l) => l.startsWith("Qty"));
+  expect(lines.slice(head, head + 5)).toEqual([
+    "Qty Item                            Price Amount",
+    "-".repeat(48),
+    "1   Johnnie Walker Black Label 750  4,800  4,800",
+    "    ml",
+    "2   Tonic water 500 ml                200    400",
+  ]);
+  expect(has(wide, [0x1b, 0x45, 1, ..."Qty Item"].map((c) => (typeof c === "number" ? c : c.charCodeAt(0))))).toBe(true);
+
+  // 58 mm: the unit price goes under the item; a discount lines up under Amount.
+  const discounted = sale.lines.map((l, i) => (i === 1 ? { ...l, discountCents: 1050 } : l));
+  const narrow = printed(receiptBytes({ ...sale, lines: discounted }));
+  const tonic = narrow.findIndex((l) => l.startsWith("2 "));
+  expect(narrow.slice(tonic, tonic + 3).map((l) => l.trimEnd())).toEqual([
+    "2   Tonic water 500 ml    400.00",
+    "    @ 200.00",
+    "    Discount              -10.50",
+  ]);
+});
+
 test("the customer's copy has the QR and thanks; the cashier's has a signature line instead", () => {
   const customer = printed(receiptBytes(sale, { copyFor: "customer" }));
   const cashier = printed(receiptBytes(sale, { copyFor: "cashier" }));
