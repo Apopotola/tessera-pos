@@ -57,13 +57,14 @@ export default function PinScreen({ context, onShiftStarted }: PinScreenProps) {
   return (
     <div className={classes.split}>
       <section className={classes.main} style={{ background: brand.navy }}>
+        <div className={classes.photo} aria-hidden="true" />
         <TillHeader context={context} onDark />
 
         <h1 className={`tessera-display ${classes.heading}`}>Enter your PIN</h1>
 
         {context.cashiers.length === 0 ? (
           <Text c="gray.4">
-            Nobody can sign in here yet. A manager must give staff the Cashier role, this branch and a PIN in Administration → Users.
+            Nobody can sign in here yet. A manager must give staff the Cashier role, this branch and a PIN in Users & roles.
           </Text>
         ) : (
           <Text c="gray.4">Type your {PIN_LENGTH}-digit PIN to sign in. Keep it to yourself: every sale is recorded under your name.</Text>

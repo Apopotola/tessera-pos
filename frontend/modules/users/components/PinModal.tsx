@@ -32,7 +32,7 @@ export default function PinModal({ user, onClose, onSaved }: { user: ManagedUser
       <form onSubmit={form.onSubmit((values) => void mutate(values))} noValidate>
         <Stack>
           <Text size="sm" c="dimmed">
-            Give the PIN to {user.name} privately. They use it with their name on the till screen.
+            Give the PIN to {user.name} privately. They sign in at the till with this PIN alone, so nobody else should know it.
           </Text>
           <Input.Wrapper label="New PIN" error={form.errors.pin}>
             <PinInput length={4} type="number" mask oneTimeCode={false} aria-label="New PIN" {...form.getInputProps("pin")} />

@@ -6,10 +6,20 @@
 }
 
 .main {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 28px;
   padding: 32px 24px;
+}
+
+.main > :not(.photo) {
+  position: relative;
+}
+
+/* Bar shelf photo (credits in public/login/CREDITS.md) below the text, fading up into the navy panel. Wide screens only. */
+.photo {
+  display: none;
 }
 
 .side {
@@ -99,6 +109,15 @@
 
   .main {
     padding: 48px 56px;
+  }
+
+  .photo {
+    display: block;
+    position: absolute;
+    inset: 270px 0 0;
+    background: url("/login/backbar-1920.webp") center 15% / cover;
+    mask-image: linear-gradient(to bottom, transparent, #000 35%);
+    opacity: 0.85;
   }
 
   .heading {
