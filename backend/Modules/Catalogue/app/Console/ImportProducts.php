@@ -4,6 +4,7 @@ namespace Modules\Catalogue\Console;
 
 use App\Support\CsvFile;
 use Illuminate\Console\Command;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -29,7 +30,8 @@ use Modules\Catalogue\Services\PriceService;
  * everything is written and then rolled back, so the report shows exactly what would happen.
  *
  * Columns (header row, any order): category, product, size_ml, container, retail_price,
- * and optionally brand, sku, tax_code (default B, VAT 16%), abv.
+ * and optionally brand, sku, tax_code (default B, VAT 16%), abv, and image: a photo file in the
+ * --images folder (as catalogue:export-products writes them), given to products that have none.
  * An existing product (same name) gets the new size; an existing size gets a price change only
  * when the price differs. Prices follow maker–checker: applied at once when --user may approve
  * prices (Owner), otherwise left pending for an owner to approve in Products → Prices.
@@ -39,6 +41,7 @@ class ImportProducts extends Command
     protected $signature = 'catalogue:import-products
         {file : CSV file to load}
         {--user= : Email of the back-office user the changes are recorded under}
+        {--images= : Folder holding the photos named in the image column}
         {--commit : Write the changes (without it, nothing is saved)}';
 
     protected $description = 'Load products, sizes and retail prices from a CSV (dry run unless --commit)';
@@ -47,7 +50,10 @@ class ImportProducts extends Command
     private array $errors = [];
 
     /** @var array<string, int> */
-    private array $counts = ['products' => 0, 'sizes' => 0, 'prices' => 0, 'unchanged' => 0];
+    private array $counts = ['products' => 0, 'sizes' => 0, 'prices' => 0, 'unchanged' => 0, 'photos' => 0];
+
+    /** @var array<int, string> product id => photo file, added once the rows are committed */
+    private array $photos = [];
 
     /** @var list<string> */
     private array $notes = [];
@@ -60,6 +66,10 @@ class ImportProducts extends Command
 
     public function handle(CatalogueService $catalogue, PriceService $prices, PriceResolver $resolver): int
     {
+        // The command object is reused when run twice in one process (a dry run, then --commit).
+        $this->errors = $this->notes = $this->lookalikes = $this->createdIds = $this->photos = [];
+        $this->counts = array_fill_keys(array_keys($this->counts), 0);
+
         $user = User::query()->where('email', (string) $this->option('user'))->first();
         if (! $user) {
             $this->error('Give --user=<email> of an active back-office user who may manage products.');
@@ -99,6 +109,10 @@ class ImportProducts extends Command
             DB::rollBack();
         } else {
             DB::commit();
+            // Photos are files on disk, so they are added only after the rows are saved.
+            foreach ($this->photos as $productId => $photo) {
+                $catalogue->setProductImage(Product::query()->findOrFail($productId), new UploadedFile($photo, basename($photo), null, null, true));
+            }
         }
 
         $this->report($user, $commit);
@@ -147,6 +161,13 @@ class ImportProducts extends Command
             return;
         }
         $product = $product->first();
+        $photo = $this->photo($label, $row);
+        if ($photo === false) {
+            return;
+        }
+        if ($photo !== null && $product && ! $product->image_path) {
+            $this->addPhoto($product->id, $photo);
+        }
 
         $variant = $product?->variants()
             ->where('volume_ml', $variantData['volumeMl'])
@@ -186,10 +207,43 @@ class ImportProducts extends Command
             return;
         }
         $this->warnIfLookalike($name);
-        $this->createdIds[] = $catalogue->createProduct($productData + ['variants' => [$variantData]], $user)['product']->id;
+        $this->createdIds[] = $productId = $catalogue->createProduct($productData + ['variants' => [$variantData]], $user)['product']->id;
+        if ($photo !== null) {
+            $this->addPhoto($productId, $photo);
+        }
         $this->counts['products']++;
         $this->counts['sizes']++;
         $this->counts['prices']++;
+    }
+
+    /**
+     * The row's photo file: null when it names none, false (and an error) when it cannot be read.
+     *
+     * @param  array<string, string>  $row
+     */
+    private function photo(string $label, array $row): string|false|null
+    {
+        $name = trim($row['image'] ?? '');
+        if ($name === '') {
+            return null;
+        }
+        $dir = (string) $this->option('images');
+        $path = rtrim($dir, '/\\').DIRECTORY_SEPARATOR.basename($name);
+        if ($dir === '' || ! is_readable($path)) {
+            $this->errors[] = "{$label}: photo {$name} not found".($dir === '' ? ' (give --images=<folder>)' : " in {$dir}");
+
+            return false;
+        }
+
+        return $path;
+    }
+
+    private function addPhoto(int $productId, string $path): void
+    {
+        if (! isset($this->photos[$productId])) {
+            $this->photos[$productId] = $path;
+            $this->counts['photos']++;
+        }
     }
 
     /**
@@ -263,6 +317,7 @@ class ImportProducts extends Command
         $this->line("  New sizes:         {$this->counts['sizes']}");
         $this->line("  Prices set:        {$this->counts['prices']}".($approves ? ' (applied at once: this user approves prices)' : ' (pending: an owner approves them in Products → Prices)'));
         $this->line("  Already up to date: {$this->counts['unchanged']}");
+        $this->line("  Photos added:      {$this->counts['photos']}");
 
         foreach ($this->notes as $note) {
             $this->line("  Changed price: {$note}");
