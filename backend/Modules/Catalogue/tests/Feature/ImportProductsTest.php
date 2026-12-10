@@ -104,6 +104,21 @@ class ImportProductsTest extends CatalogueTestCase
         $this->assertSame(1, VariantPrice::query()->count());
     }
 
+    public function test_new_only_adds_missing_sizes_and_keeps_existing_prices(): void
+    {
+        $owner = $this->owner();
+        $this->artisan('catalogue:import-products', ['file' => $this->csv("Irish whiskey,,Jameson,750,bottle,,2310,\n"), '--user' => $owner->email, '--commit' => true])->assertSuccessful();
+
+        $file = $this->csv("Irish whiskey,,Jameson,750,bottle,,9999,\nIrish whiskey,,Jameson,1000,bottle,,3150,\n");
+        $this->artisan('catalogue:import-products', ['file' => $file, '--user' => $owner->email, '--commit' => true, '--new-only' => true])
+            ->expectsOutputToContain('New sizes:         1')
+            ->expectsOutputToContain('Already up to date: 1')
+            ->assertSuccessful();
+
+        $prices = VariantPrice::query()->orderBy('price_cents')->pluck('price_cents')->all();
+        $this->assertSame([231000, 315000], $prices);
+    }
+
     public function test_any_bad_line_saves_nothing(): void
     {
         $owner = $this->owner();

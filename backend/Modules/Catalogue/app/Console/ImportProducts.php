@@ -42,6 +42,7 @@ class ImportProducts extends Command
         {file : CSV file to load}
         {--user= : Email of the back-office user the changes are recorded under}
         {--images= : Folder holding the photos named in the image column}
+        {--new-only : Only add products and sizes the shop does not have; leave existing prices alone}
         {--commit : Write the changes (without it, nothing is saved)}';
 
     protected $description = 'Load products, sizes and retail prices from a CSV (dry run unless --commit)';
@@ -176,7 +177,7 @@ class ImportProducts extends Command
 
         if ($variant) {
             $current = $resolver->current($variant->id, null, PriceTier::Retail);
-            if ($current?->price_cents === $priceCents) {
+            if ($current?->price_cents === $priceCents || $this->option('new-only')) {
                 $this->counts['unchanged']++;
 
                 return;
