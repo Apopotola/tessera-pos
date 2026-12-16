@@ -1,6 +1,8 @@
-# Production deploy (pos.tesseratech.co.ke): after CI passes on main, build the image on GitHub,
-# push it to GitHub's registry (ghcr.io), then on the VPS: back up the database, switch the app
-# container to the new image, and wait until it is healthy (rolling back the image if it is not).
+# Production deploy: after CI passes on main, build the image on GitHub, push it to GitHub's
+# registry (ghcr.io), then on the VPS, one shop after the other: back up its database, switch its
+# app container to the new image, and wait until it is healthy (rolling back the image if it is not).
+# Each shop is its own Compose project with its own folder, database and local image tag (matrix below);
+# a shop whose folder is not on the server yet is skipped.
 #
 # Repository secrets (Settings -> Secrets and variables -> Actions):
 #   VPS_HOST     server IP or host name that answers SSH
@@ -20,10 +22,6 @@ on:
 concurrency:
   group: deploy-production
   cancel-in-progress: false
-
-env:
-  APP_DIR: /opt/tessera/pos-demo
-  COMPOSE_PROJECT: tessera-pos-demo
 
 jobs:
   build:
@@ -62,9 +60,25 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    name: deploy (${{ matrix.shop.name }})
     environment: production
     permissions:
       packages: read
+    strategy:
+      max-parallel: 1 # one shop at a time, Epic Lounge first; a failure stops the rest
+      fail-fast: true
+      matrix:
+        shop:
+          - name: Epic Lounge
+            dir: /opt/tessera/pos-demo
+            project: tessera-pos-demo
+            image: tessera-pos:latest
+            backup: pos
+          - name: Spanish Wines
+            dir: /opt/tessera/spanish-wines
+            project: tessera-spanish-wines
+            image: tessera-pos-spanish-wines:latest
+            backup: spanish-wines
     env:
       HAS_VPS: ${{ secrets.VPS_HOST != '' && secrets.VPS_SSH_KEY != '' }}
     steps:
@@ -77,15 +91,23 @@ jobs:
           SHA: ${{ needs.build.outputs.sha }}
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_DIR: ${{ matrix.shop.dir }}
+          COMPOSE_PROJECT: ${{ matrix.shop.project }}
+          LOCAL_IMAGE: ${{ matrix.shop.image }}
+          BACKUP_PREFIX: ${{ matrix.shop.backup }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
           command_timeout: 20m
-          envs: IMAGE,SHA,REGISTRY_USER,REGISTRY_TOKEN,APP_DIR,COMPOSE_PROJECT
+          envs: IMAGE,SHA,REGISTRY_USER,REGISTRY_TOKEN,APP_DIR,COMPOSE_PROJECT,LOCAL_IMAGE,BACKUP_PREFIX
           script: |
             set -euo pipefail
+            if [ ! -d "$APP_DIR" ]; then
+              echo "$APP_DIR is not on the server yet: this shop is skipped"
+              exit 0
+            fi
             cd "$APP_DIR"
             compose() { docker compose -p "$COMPOSE_PROJECT" "$@"; }
 
@@ -96,19 +118,19 @@ jobs:
 
             echo "== Back up the database"
             mkdir -p ~/pos-backups
-            backup=~/pos-backups/pos-$(date +%F-%H%M)-${SHA:0:7}.dump
+            backup=~/pos-backups/$BACKUP_PREFIX-$(date +%F-%H%M)-${SHA:0:7}.dump
             compose exec -T db pg_dump -U tessera -d tessera_pos -Fc > "$backup"
             [ -s "$backup" ] || { echo "Backup is empty: stopping, nothing changed"; exit 1; }
             ls -lh "$backup"
-            ls -1t ~/pos-backups/pos-*.dump | tail -n +15 | xargs -r rm --
+            ls -1t ~/pos-backups/"$BACKUP_PREFIX"-*.dump | tail -n +15 | xargs -r rm --
 
             echo "== Update the server's copy of the code (compose file, docs)"
             { git fetch --quiet origin main && git merge --ff-only --quiet "$SHA"; } \
               || echo "Note: could not fast-forward the folder to $SHA; the image is still deployed"
 
             echo "== Switch the app to the new image"
-            previous=$(docker image inspect -f '{{.Id}}' tessera-pos:latest 2>/dev/null || true)
-            docker tag "$IMAGE" tessera-pos:latest
+            previous=$(docker image inspect -f '{{.Id}}' "$LOCAL_IMAGE" 2>/dev/null || true)
+            docker tag "$IMAGE" "$LOCAL_IMAGE"
             compose up -d --no-build app
 
             echo "== Wait until healthy (migrations run at start)"
@@ -123,11 +145,11 @@ jobs:
               compose logs --tail=80 app || true
               if [ -n "$previous" ]; then
                 echo "Rolling back to the previous image. Database backup: $backup"
-                docker tag "$previous" tessera-pos:latest
+                docker tag "$previous" "$LOCAL_IMAGE"
                 compose up -d --no-build app
               fi
               exit 1
             fi
 
-            echo "== Live: $SHA"
+            echo "== Live at $COMPOSE_PROJECT: $SHA"
             docker image prune -f > /dev/null

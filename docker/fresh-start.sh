@@ -9,7 +9,8 @@
 #   sh docker/fresh-start.sh run      back up, build the clean database, compare, then switch
 #   sh docker/fresh-start.sh undo     put the last practice database back (keeps the other one too)
 #
-# Run it in the folder with docker-compose.yml. PROJECT is the Compose project (default tessera-pos-demo).
+# Run it in the folder with docker-compose.yml. PROJECT is the Compose project (default tessera-pos-demo, Epic Lounge;
+# PROJECT=tessera-spanish-wines BACKUPS=~/backups/spanish-wines-practice for Spanish Wines).
 set -eu
 
 PROJECT="${PROJECT:-tessera-pos-demo}"
@@ -45,6 +46,7 @@ swap() { # live database becomes $1, $2 becomes the live one; both renames or ne
 }
 
 sql "$LIVE" "select 1" >/dev/null || { echo "Cannot reach the database of project '$PROJECT'."; exit 1; }
+echo "Shop: Compose project $PROJECT (set PROJECT=... for another shop on this server)"
 
 case "${1:-}" in
 check)
