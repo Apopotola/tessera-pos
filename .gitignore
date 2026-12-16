@@ -20,3 +20,5 @@ docs/user-guide/images/_failure-*.png
 
 # Office lock files (created while a document is open)
 ~$*
+# A server folder's own Compose settings (project name, image tag), never committed
+docker-compose.override.yml
