@@ -40,7 +40,7 @@ Fill this in before the set-up day. Ask for the documents themselves: the KRA PI
 | Liquor licence number, expiry date and licensed hours | Compliance → Licences, Settings → Sales screen | |
 | M-PESA: Buy Goods till or paybill, and the number | Settings → Payments | |
 | Card machine (yes or no) | Settings → Payments | |
-| Number of tills at Kobil Imara Daima, and other branches | Administration → Branches | |
+| Tills at Kobil Imara Daima | Part 6 | Two: **Ground floor** and **First floor** (agreed) |
 | Staff: name, role, email (not for cashiers) | Users & roles | |
 | Product list and opening stock: what they have, in what format | Parts 4 and 5 | |
 | Go-live date, training date | — | |
@@ -150,7 +150,7 @@ Then go through the sections below.
 
 *Administration → Branches*: rename **Main Branch** to **Kobil Imara Daima**. Leave its code as **MAIN**: it appears in every receipt number (`SWS-MAIN-000001`). Add the shop floor and back store locations if they are not there.
 
-If the shop has a **second branch**, add it now with its own short code (for example `WLD` for Westlands). Each branch has its own stock, tills and cash-ups; prices are shared.
+**Both floors are one branch.** The ground floor and the first floor each get their own till (Part 6), but they sell from the same stock, so bottles carried between floors need no paperwork and the shop is counted as one. Each till has its own drawer, float, shifts and cash-up, and the reports show what each floor sold. Do not add a branch per floor.
 
 ---
 
@@ -230,13 +230,13 @@ Stock in Tessera is never typed in directly; the opening count goes in as a stoc
 
 1. On the counter computer or tablet, open https://spanishwines.tesseratech.co.ke/till in **Chrome** or **Edge**.
 2. Choose **Manager sign in** and sign in as the owner or a manager (not with the super user, so the till is set up in the shop's name).
-3. Set the branch (*Kobil Imara Daima*), a till name (*Till 1*), where it is (*Front counter*) and the opening float, then **Set up till**.
+3. Set the branch (*Kobil Imara Daima*), the till name **Ground floor**, where it is (*Ground floor counter*) and the opening float, then **Set up till**.
 4. **Printer.** In *Settings → Integrations → Receipt printer*, choose *Print through the browser* (works with any installed printer) or *Direct USB/serial printing* (faster, and opens the cash drawer).
 5. On the till, open the till menu and choose **Printer → Print test page**. Each sale prints two receipts: the customer's and the cashier's.
 6. **Scanner:** plug it in and scan a bottle in the search box. The item should appear.
 7. Make the browser **full screen** (F11). Add a shortcut to the till page on the desktop.
 
-For a second till, repeat on the second device with another name.
+**The first-floor till:** repeat steps 1 to 7 on the upstairs computer, with the till name **First floor** (where: *First floor counter*) and its own opening float. Each till needs its own receipt printer and cash drawer. A cashier starts and ends their shift on the till they work at; to move floors, end the shift on one and start a new one on the other.
 
 ---
 
@@ -362,7 +362,7 @@ Covers: the opening stock sheet, receive a delivery, record a breakage, move sto
 | --- | --- |
 | Forgot back-office password | The owner or you: *Users & roles → ⋯ → Reset password* → a temporary password; they change it at sign-in. The owner's own password: only Tessera support. There is no reset by email. |
 | Forgot till PIN | *Users & roles → ⋯ → Change till PIN*. |
-| "You still have an open shift on Till 1" | Go back to that till and end the shift, or ask a manager. |
+| "You still have an open shift on Ground floor" | Go back to that till and end the shift, or ask a manager. |
 | Till refuses a drink: "Outside licensed hours" | The licensed-hours lock. Check *Settings → Sales screen → Licensed hours*. |
 | Till says the item is out of stock | Opening stock is missing or wrong: a manager approves the sale, then fix it with a stock count. |
 | Nothing prints | Printer on, paper in, plugged in → till menu → *Printer → Print test page*. Reprint from *Return / reprint*. |
