@@ -77,6 +77,7 @@ EOF
 nano .env
 ```
 
+- **`TESSERA_OWNER_EMAIL` is the shop owner's email, never `support@tesseratech.co.ke`.** If it is support's, the first start makes the support account the Owner, step 5 then turns it into Tessera support, and the shop is left with no Owner (only an Owner can create one). If the owner's email is not known yet, wait for it before step 4.
 - Put the password in quotes if it contains `#`, `$` or spaces.
 - Keep a copy of `APP_KEY` and `DB_PASSWORD` in your password manager. A backup can only be restored with them.
 - `TESSERA_DEMO=false` and `APP_ENV=production` from the very first start mean this shop **never** gets the demo data. There is nothing to reset later, unlike Epic Lounge's go-live.
