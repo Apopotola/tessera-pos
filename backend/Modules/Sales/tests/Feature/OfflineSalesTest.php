@@ -84,6 +84,27 @@ class OfflineSalesTest extends InventoryTestCase
             ->assertJsonPath('data.items.0.imageUrl', route('api.v1.catalogue.product-images', ['path' => 'products/1-abcdef123456.webp']));
     }
 
+    public function test_shift_started_offline_covers_the_sales_made_before_the_connection_came_back(): void
+    {
+        DB::table('shifts')->update(['closed_at' => now()->subMinutes(90)]);
+
+        $this->till()->postJson('/api/v1/sales/shifts', ['offlineSince' => now()->subHour()->toIso8601String()])->assertCreated();
+
+        $this->assertEqualsWithDelta(now()->subHour()->timestamp, strtotime((string) DB::table('shifts')->whereNull('closed_at')->value('opened_at')), 2);
+        $this->offlineSale(now()->subMinutes(40)->toIso8601String(), [['method' => 'cash', 'amountCents' => 480000]])->assertCreated();
+    }
+
+    public function test_shift_started_offline_never_overlaps_the_last_one_or_starts_in_the_future(): void
+    {
+        DB::table('shifts')->update(['closed_at' => now()->subMinutes(30)]);
+        $this->till()->postJson('/api/v1/sales/shifts', ['offlineSince' => now()->subHours(5)->toIso8601String()])->assertCreated();
+        $this->assertEqualsWithDelta(now()->subMinutes(30)->timestamp, strtotime((string) DB::table('shifts')->whereNull('closed_at')->value('opened_at')), 2);
+
+        DB::table('shifts')->update(['closed_at' => now()->subMinute()]);
+        $this->till()->postJson('/api/v1/sales/shifts', ['offlineSince' => now()->addHours(5)->toIso8601String()])->assertCreated();
+        $this->assertEqualsWithDelta(now()->timestamp, strtotime((string) DB::table('shifts')->whereNull('closed_at')->value('opened_at')), 2);
+    }
+
     public function test_offline_sale_keeps_its_time_and_the_price_that_applied_then(): void
     {
         // The price went up 20 minutes ago; the offline sale was 40 minutes ago.

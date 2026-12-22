@@ -22,7 +22,7 @@ export const authApi = {
   lockTill: (reason: "idle" | "manual") => api.post<null>(AUTH_URLS.tillLock, { reason }),
   unlockTill: (userId: number, pin: string) => api.post<AuthUser>(AUTH_URLS.tillUnlock, { userId, pin }),
   /** Till sign-in by PIN alone (the server finds whose PIN it is); the device token header is added by the API client. */
-  pinLogin: (pin: string) => withCsrfCookie(() => api.post<AuthUser>(AUTH_URLS.pinLogin, { pin })),
+  pinLogin: (pin: string) => withCsrfCookie(() => api.post<AuthUser>(AUTH_URLS.pinLogin, { pin }, TILL_TIMEOUT_MS)),
   logout: () => api.post<null>(AUTH_URLS.logout),
   /** On a paired till a slow answer must not hold the screen back: it can start from its saved session. */
   me: () => api.get<AuthUser>(AUTH_URLS.me, undefined, getTillToken() ? TILL_TIMEOUT_MS : undefined),

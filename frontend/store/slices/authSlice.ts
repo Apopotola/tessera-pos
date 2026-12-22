@@ -88,11 +88,11 @@ export const setupMfa = createAsyncThunk<SessionPayload & { recoveryCodes: strin
   },
 );
 
-/** Till sign-in. Rejects with the server message (e.g. "Wrong PIN. Try again."). */
+/** Till sign-in. Rejects with the server message (e.g. "Wrong PIN. Try again."); status 0 = not reached. */
 /** The back-office menu, loaded behind a till sign-in so the cashier does not wait for it. */
 const loadMenus = createAsyncThunk("auth/loadMenus", () => authorizationApi.menus());
 
-export const pinLogin = createAsyncThunk<AuthUser, { pin: string }, { rejectValue: string }>(
+export const pinLogin = createAsyncThunk<AuthUser, { pin: string }, { rejectValue: { message: string; status: number } }>(
   "auth/pinLogin",
   async ({ pin }, { dispatch, rejectWithValue }) => {
     try {
@@ -100,7 +100,7 @@ export const pinLogin = createAsyncThunk<AuthUser, { pin: string }, { rejectValu
       void dispatch(loadMenus());
       return user;
     } catch (error) {
-      return rejectWithValue(error instanceof ApiError ? error.message : "Unable to sign in. Try again.");
+      return rejectWithValue(error instanceof ApiError ? { message: error.message, status: error.status } : { message: "Unable to sign in. Try again.", status: -1 });
     }
   },
 );
@@ -118,8 +118,8 @@ const authSlice = createSlice({
   initialState,
   reducers: {
     /**
-     * Offline till: the server cannot be reached, so resume the cashier saved on this device.
-     * Their session cookie is still used for anything sent once the connection is back.
+     * Offline till: the server cannot be reached, so resume the cashier saved on this device, or
+     * sign in the one whose PIN was checked on it (see modules/till/offline/offlineSignIn).
      */
     restoreOfflineSession(state, { payload }: { payload: AuthUser }) {
       state.status = "authenticated";

@@ -30,10 +30,11 @@ import TillHeader from "@/modules/till/components/TillHeader";
 import { isLicensedOpen, licensedOpensLabel } from "@/modules/till/licensedHours";
 import OfflineBanner from "@/modules/till/offline/OfflineBanner";
 import { buildBill, buildOfflineReceipt } from "@/modules/till/offline/offlineReceipt";
+import { forgetOpenShift, signOutOffline } from "@/modules/till/offline/offlineSignIn";
 import { useOfflineTill } from "@/modules/till/offline/useOfflineTill";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { PERMISSIONS } from "@/types/permissions";
-import { logout } from "@/store/slices/authSlice";
+import { logout, sessionExpired } from "@/store/slices/authSlice";
 import { type CashCheck, type ParkedSale, type Sale, type SaleUnit, type ScanResult, TENDER_LABELS, type TenderMethod, type TenderPayload, type TillItem } from "@/types/sales";
 import type { Shift, TillContext } from "@/types/till";
 import { formatKes } from "@/utils/money";
@@ -43,7 +44,10 @@ import classes from "../Till.module.css";
 interface SellScreenProps {
   context: TillContext;
   shift: Shift;
-  onEnded: () => void;
+  /** The PIN was checked on this device only; `reconnect` signs the cashier in on the server. */
+  signedInOffline: boolean;
+  reconnect: () => Promise<"ok" | "retry" | "pin">;
+  onSignedOut: () => void;
 }
 
 /**
@@ -51,7 +55,7 @@ interface SellScreenProps {
  * left; the current sale, payment method and Complete sale on the right.
  * The till shows prices for speed; the API re-prices every line from the approved price list.
  */
-export default function SellScreen({ context, shift, onEnded }: SellScreenProps) {
+export default function SellScreen({ context, shift, signedInOffline, reconnect, onSignedOut }: SellScreenProps) {
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.user);
   const canDiscount = user?.permissions.includes("sales.discount.within-limit") ?? false;
@@ -61,7 +65,7 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
   const discountLimitPercent = Math.max(0, ...(user?.roles ?? []).map((role) => policy.discountLimits[role] ?? 0));
   const rules: ApprovalRules = { limitPercent: discountLimitPercent, priceChangeNeedsApproval: policy.priceChangeNeedsApproval, blockBigDiscounts: policy.discountAboveLimit === "blocked" };
   const { requestApproval, approvalModal } = useApprovalPrompt();
-  const offline = useOfflineTill(context.till.id, user?.id);
+  const offline = useOfflineTill(context.till.id, user?.id, signedInOffline, reconnect);
   const isOnline = offline.online;
   const { markOffline, search: searchLocal, scan: scanLocal } = offline;
 
@@ -98,6 +102,8 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
   // On a shared till only a manager closes and counts the till.
   const isManager = Boolean(user?.permissions.includes(PERMISSIONS.SHIFTS_CASHUP_APPROVE));
   const mayEndShift = !tables || isManager;
+  // Sales sent after the shift is closed are refused; on a shared till that is everybody's.
+  const unsent = tables ? offline.unsyncedAll : offline.unsynced;
   // Manager tools that never close the till: the summary since the last count, and a cash check (shared till).
   const [summarising, setSummarising] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -198,8 +204,8 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
   }, [markOffline]);
 
   useEffect(() => {
-    loadParked();
-  }, [loadParked]);
+    if (isOnline) loadParked();
+  }, [isOnline, loadParked]);
 
   // The eTIMS invoice is sent just after the sale commits; refresh the receipt once to show KRA's details.
   const completedNumber = completed?.etimsStatus === "pending" && !completed.pendingSync ? completed.number : null;
@@ -576,13 +582,24 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
   );
 
   const lock = async () => {
-    await dispatch(logout());
-    onEnded();
+    if (closed) await forgetOpenShift(context.till.id);
+    if (isOnline) await dispatch(logout());
+    else {
+      await signOutOffline();
+      dispatch(sessionExpired());
+    }
+    onSignedOut();
   };
   const lockRef = useRef(lock);
   useEffect(() => {
     lockRef.current = lock;
   });
+
+  // The connection is back but the server needs the PIN again: ask once no sale is in progress.
+  const askPin = offline.pinNeeded && lines.length === 0 && !paying && !completed;
+  useEffect(() => {
+    if (askPin) void lockRef.current();
+  }, [askPin]);
 
   // The countdown after a sale; the print dialog pauses it while open.
   useEffect(() => {
@@ -700,7 +717,7 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
               <Menu.Item leftSection={<IconLock size={16} />} disabled={!isOnline} onClick={() => void lockScreen("manual")}>
                 Lock screen (keeps the sale)
               </Menu.Item>
-              <Menu.Item leftSection={<IconUsers size={16} />} disabled={lines.length > 0 || !isOnline} onClick={() => void lock()}>
+              <Menu.Item leftSection={<IconUsers size={16} />} disabled={lines.length > 0 || (!isOnline && !tables)} onClick={() => void lock()}>
                 {tables ? "Sign out" : "Switch cashier"}
               </Menu.Item>
               {isManager && (
@@ -714,9 +731,9 @@ export default function SellScreen({ context, shift, onEnded }: SellScreenProps)
                 </Menu.Item>
               )}
               {mayEndShift && (
-                <Menu.Item leftSection={<IconLogout size={16} />} disabled={lines.length > 0 || !isOnline || offline.unsynced > 0} onClick={() => setEnding(true)}>
+                <Menu.Item leftSection={<IconLogout size={16} />} disabled={lines.length > 0 || !isOnline || unsent > 0} onClick={() => setEnding(true)}>
                   {tables ? "Close the till and count" : "End shift"}
-                  {offline.unsynced > 0 ? " (offline sales still sending)" : !isOnline ? " (needs connection)" : ""}
+                  {unsent > 0 ? " (offline sales still sending)" : !isOnline ? " (needs connection)" : ""}
                 </Menu.Item>
               )}
             </Menu.Dropdown>

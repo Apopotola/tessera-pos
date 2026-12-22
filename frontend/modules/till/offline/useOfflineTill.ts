@@ -19,8 +19,12 @@ const MPESA_CODES_KEPT = 500;
  * removals, and sends them in order when the connection is back. Sales carry their
  * clientId, so a resend after a lost response is recorded once on the server.
  */
-export function useOfflineTill(tillId: number, userId: number | undefined) {
-  const [online, setOnline] = useState(true);
+export function useOfflineTill(tillId: number, userId: number | undefined, signedInOffline: boolean, reconnect: () => Promise<"ok" | "retry" | "pin">) {
+  // After an offline sign-in the till stays in offline mode until the server knows the cashier.
+  const [online, setOnline] = useState(!signedInOffline);
+  // The server is back but the cashier must type their PIN before anything can be sent.
+  const [pinNeeded, setPinNeeded] = useState(false);
+  const reconnecting = useRef(false);
   const [snapshot, setSnapshot] = useState<TillSnapshot | null>(null);
   const [queue, setQueue] = useState<QueuedEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -63,34 +67,42 @@ export function useOfflineTill(tillId: number, userId: number | undefined) {
   /** Called whenever a request fails because the server could not be reached. */
   const markOffline = useCallback(() => setOnline(false), []);
 
+  const check = useCallback(async () => {
+    if (reconnecting.current) return;
+    reconnecting.current = true;
+    try {
+      await salesApi.ping();
+      const result = await reconnect();
+      setPinNeeded(result === "pin");
+      if (result === "ok") setOnline(true);
+      else setOnline(false);
+    } catch {
+      setPinNeeded(false);
+      setOnline(false);
+    } finally {
+      reconnecting.current = false;
+    }
+  }, [reconnect]);
+
   // Browser connectivity events, confirmed by a ping (captive Wi-Fi reports "online" too).
   useEffect(() => {
-    const check = () =>
-      salesApi
-        .ping()
-        .then(() => setOnline(true))
-        .catch(() => setOnline(false));
     const goOffline = () => setOnline(false);
-    window.addEventListener("online", check);
+    const onOnline = () => void check();
+    window.addEventListener("online", onOnline);
     window.addEventListener("offline", goOffline);
     if (!navigator.onLine) goOffline();
     return () => {
-      window.removeEventListener("online", check);
+      window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", goOffline);
     };
-  }, []);
+  }, [check]);
 
   // While offline, keep asking whether the server is back.
   useEffect(() => {
     if (online) return;
-    const timer = window.setInterval(() => {
-      salesApi
-        .ping()
-        .then(() => setOnline(true))
-        .catch(() => undefined);
-    }, PING_EVERY_MS);
+    const timer = window.setInterval(() => void check(), PING_EVERY_MS);
     return () => window.clearInterval(timer);
-  }, [online]);
+  }, [online, check]);
 
   // Keep the catalogue copy fresh while online.
   const refreshSnapshot = useCallback(async () => {
@@ -265,6 +277,7 @@ export function useOfflineTill(tillId: number, userId: number | undefined) {
 
   return {
     online,
+    pinNeeded,
     markOffline,
     snapshot,
     search,
@@ -284,6 +297,8 @@ export function useOfflineTill(tillId: number, userId: number | undefined) {
     othersWaiting,
     /** Anything of this cashier's not yet on the server (blocks ending the shift). */
     unsynced: mine.length,
+    /** Anything on this till not yet on the server, whoever sold it. */
+    unsyncedAll: queue.length,
   };
 }
 
