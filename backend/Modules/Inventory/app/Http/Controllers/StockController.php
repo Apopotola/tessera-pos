@@ -10,7 +10,9 @@ use Modules\Authorization\Support\Permissions;
 use Modules\Inventory\Enums\MovementType;
 use Modules\Inventory\Http\Resources\MovementResource;
 use Modules\Inventory\Models\StockMovement;
+use Modules\Inventory\Services\InventoryGuard;
 use Modules\Inventory\Services\ReorderService;
+use Modules\Inventory\Services\StockLedger;
 use Modules\Inventory\Services\StockQueryService;
 use Modules\Organisation\Enums\LocationType;
 use Modules\Organisation\Models\Location;
@@ -21,6 +23,8 @@ class StockController extends Controller
     public function __construct(
         private readonly StockQueryService $stock,
         private readonly ReorderService $reorder,
+        private readonly StockLedger $ledger,
+        private readonly InventoryGuard $guard,
     ) {}
 
     #[OA\Get(
@@ -106,6 +110,36 @@ class StockController extends Controller
             ]);
 
         return $this->success('Locations.', $locations);
+    }
+
+    #[OA\Get(
+        path: '/api/v1/inventory/balance',
+        summary: 'Quantity of one item on hand at one location, so a stock form can show it before and after the change',
+        tags: ['Inventory'],
+        parameters: [
+            new OA\Parameter(name: 'locationId', in: 'query', required: true, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'variantId', in: 'query', required: true, schema: new OA\Schema(type: 'integer')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: '{ locationId, variantId, quantity }'),
+            new OA\Response(response: 403, description: 'Not allowed, or not at this branch'),
+        ],
+    )]
+    public function balance(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->canAny([Permissions::INVENTORY_VIEW, Permissions::INVENTORY_BREAKAGE_REPORT]), 403);
+        $data = $request->validate([
+            'locationId' => ['required', 'integer', Rule::exists('locations', 'id')],
+            'variantId' => ['required', 'integer', Rule::exists('product_variants', 'id')],
+        ]);
+        $location = Location::query()->findOrFail($data['locationId']);
+        $this->guard->requireBranch($request->user(), $location->branch_id);
+
+        return $this->success('Stock at location.', [
+            'locationId' => $location->id,
+            'variantId' => (int) $data['variantId'],
+            'quantity' => $this->ledger->onHand($location, (int) $data['variantId']),
+        ]);
     }
 
     #[OA\Put(path: '/api/v1/inventory/reorder-levels', summary: 'Set or clear a branch reorder level for an item', tags: ['Inventory'], responses: [new OA\Response(response: 200, description: 'Saved')])]

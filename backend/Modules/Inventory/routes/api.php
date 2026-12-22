@@ -19,6 +19,7 @@ Route::middleware('auth:sanctum')->prefix('inventory')->name('inventory.')->grou
     Route::get('overview', [StockController::class, 'overview'])->name('overview');
     Route::get('movements', [StockController::class, 'movements'])->name('movements');
     Route::get('locations', [StockController::class, 'locations'])->name('locations');
+    Route::get('balance', [StockController::class, 'balance'])->name('balance');
     Route::put('reorder-levels', [StockController::class, 'setReorder'])->name('reorder-levels');
 
     Route::get('adjustments', [AdjustmentController::class, 'index'])->name('adjustments.index');

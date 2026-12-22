@@ -29,7 +29,7 @@ final class InventoryRequests
             'locationId' => ['required', 'integer', Rule::exists('locations', 'id')],
             'type' => ['required', Rule::enum(AdjustmentType::class)],
             'stage' => ['nullable', Rule::in(['receiving', 'storage', 'shelf', 'sale', 'transit'])],
-            'reason' => ['required', 'string', 'max:500'],
+            'reason' => ['nullable', 'string', 'max:500'],
             ...self::lines(withCost: true),
         ];
     }

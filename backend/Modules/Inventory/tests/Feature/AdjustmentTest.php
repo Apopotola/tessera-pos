@@ -37,6 +37,26 @@ class AdjustmentTest extends InventoryTestCase
             ->assertJsonValidationErrors(['lines.0.unitCostCents']);
     }
 
+    public function test_reason_is_optional(): void
+    {
+        $this->actingAs($this->staff(Roles::STOREKEEPER))->postJson('/api/v1/inventory/adjustments', [
+            'locationId' => $this->store->id,
+            'type' => 'found',
+            'lines' => [['variantId' => $this->whisky->id, 'quantity' => 2]],
+        ])->assertCreated()->assertJsonPath('data.reason', '');
+    }
+
+    public function test_form_shows_what_is_on_hand_at_the_location(): void
+    {
+        $this->openingStock(7, 1000);
+        $url = "/api/v1/inventory/balance?locationId={$this->store->id}&variantId={$this->whisky->id}";
+
+        $this->actingAs($this->staff(Roles::STOREKEEPER))->getJson($url)->assertOk()->assertJsonPath('data.quantity', 7);
+        $this->actingAs($this->staff(Roles::CASHIER))->getJson("/api/v1/inventory/balance?locationId={$this->floor->id}&variantId={$this->whisky->id}")
+            ->assertOk()->assertJsonPath('data.quantity', 0);
+        $this->actingAs($this->staff(Roles::STOREKEEPER, $this->branch('WL')))->getJson($url)->assertForbidden();
+    }
+
     public function test_nobody_approves_their_own_adjustment(): void
     {
         $owner = $this->staff(Roles::OWNER);

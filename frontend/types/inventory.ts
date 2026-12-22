@@ -43,6 +43,13 @@ export interface StockLocation {
   type: LocationType;
 }
 
+/** One item at one location (GET /inventory/balance). */
+export interface StockBalance {
+  locationId: number;
+  variantId: number;
+  quantity: number;
+}
+
 export interface StockRow {
   variantId: number;
   displayName: string;
@@ -142,7 +149,8 @@ export interface AdjustmentPayload {
   locationId: number;
   type: AdjustmentType;
   stage: AdjustmentStage | null;
-  reason: string;
+  /** Optional; sent as null when left blank. */
+  reason: string | null;
   lines: { variantId: number; quantity: number; unitCostCents?: number | null }[];
 }
 

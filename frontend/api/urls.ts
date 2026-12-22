@@ -147,6 +147,7 @@ export const INVENTORY_URLS = {
   stockOverview: "/inventory/overview",
   movements: "/inventory/movements",
   locations: "/inventory/locations",
+  balance: "/inventory/balance",
   reorderLevels: "/inventory/reorder-levels",
   adjustments: "/inventory/adjustments",
   approveAdjustment: (id: number) => `/inventory/adjustments/${id}/approve`,

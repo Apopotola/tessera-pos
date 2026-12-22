@@ -40,7 +40,6 @@ export default function AdjustmentFormModal({ onClose, onSaved, initialType = "b
     initialValues: { type: initialType, locationId: null, stage: null, reason: "", lines: [newLine()] },
     validate: {
       locationId: (v) => (v ? null : "Choose where the stock is"),
-      reason: (v) => (v.trim() ? null : "Say what happened (kept in the audit log)"),
     },
   });
 
@@ -54,7 +53,7 @@ export default function AdjustmentFormModal({ onClose, onSaved, initialType = "b
         locationId: Number(values.locationId),
         type: values.type,
         stage: isLoss ? values.stage : null,
-        reason: values.reason.trim(),
+        reason: values.reason.trim() || null,
         lines: values.lines
           .filter((l) => l.variant)
           .map((l) => ({ variantId: l.variant!.id, quantity: Number(l.quantity), unitCostCents: withCost ? optionalKesToCents(l.unitCostKes) : null })),
@@ -89,8 +88,9 @@ export default function AdjustmentFormModal({ onClose, onSaved, initialType = "b
             withCost={withCost}
             costRequired={type === "opening"}
             errors={form.errors as Record<string, string>}
+            onHandAt={{ locationId: form.values.locationId ? Number(form.values.locationId) : null, direction: isLoss ? -1 : 1 }}
           />
-          <Textarea label="Reason" required autosize minRows={2} placeholder="e.g. Dropped while shelving" {...form.getInputProps("reason")} />
+          <Textarea label="Reason" description="Optional" autosize minRows={2} placeholder="e.g. Dropped while shelving" {...form.getInputProps("reason")} />
           <Alert variant="light" icon={<IconInfoCircle size={18} />}>
             Stock does not change until a manager approves this. You cannot approve your own adjustment.
           </Alert>
