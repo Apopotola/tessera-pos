@@ -40,16 +40,20 @@ class ShiftController extends Controller
 
     #[OA\Post(
         path: '/api/v1/sales/shifts',
-        summary: 'Start (or resume) the signed-in cashier\'s shift on this till',
+        summary: 'Start (or resume) the signed-in cashier\'s shift on this till; offlineSince = when they signed in at an offline till',
         tags: ['Sales'],
         responses: [new OA\Response(response: 201, description: 'Opened'), new OA\Response(response: 200, description: 'Resumed'), new OA\Response(response: 422, description: 'Till busy')],
     )]
     public function start(Request $request): JsonResponse
     {
         $till = $this->till($request);
-        $data = $request->validate(['openingFloatCents' => ['nullable', 'integer', 'min:0', 'max:100000000']]);
+        $data = $request->validate([
+            'openingFloatCents' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            // Signed in while the till was offline: when that was (ISO 8601 with offset).
+            'offlineSince' => ['nullable', 'date'],
+        ]);
 
-        ['shift' => $shift, 'resumed' => $resumed] = $this->shifts->start($till, $request->user(), $data['openingFloatCents'] ?? $till->default_float_cents);
+        ['shift' => $shift, 'resumed' => $resumed] = $this->shifts->start($till, $request->user(), $data['openingFloatCents'] ?? $till->default_float_cents, $data['offlineSince'] ?? null);
 
         return $this->success($resumed ? 'Shift resumed.' : 'Shift started.', new ShiftResource($shift), $resumed ? 200 : 201);
     }

@@ -201,3 +201,71 @@ test("the cash-up balances: float plus cash sales only", async () => {
   await summary.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("heading", { name: "Enter your PIN" })).toBeVisible();
 });
+
+test("offline, a cashier who knows this till starts a shift with their PIN; the sale is sent when the connection is back", async () => {
+  await page.context().setOffline(true);
+
+  await enterPin("1111");
+  await page.keyboard.press("Enter");
+  await expect(pinError()).toContainText("Wrong PIN");
+
+  await enterPin("2580");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Cart is empty")).toBeVisible();
+  await expect(page.getByText("Offline — still selling")).toBeVisible();
+
+  const number = await sellTuskerOffline();
+
+  // Signed in on the server by itself, then the sale goes up.
+  const sent = page.waitForResponse((r) => r.url().endsWith("/sales/till/sales") && r.request().method() === "POST");
+  await page.context().setOffline(false);
+  const response = await sent;
+  expect(response.status(), await response.text()).toBe(201);
+  expect((await response.json()).data).toMatchObject({ capturedOffline: true, totalCents: 25000 });
+  expect(number).toMatch(/^OFFLINE-/);
+  await expect(page.getByText(/still to send|sending offline sales|still selling/)).toBeHidden();
+});
+
+test("offline after a reload, the sales wait until the cashier types the PIN again", async () => {
+  // The till page is kept by the service worker for opening without a connection.
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.reload();
+  await expect(page.getByText("Cart is empty")).toBeVisible();
+  await page.getByRole("button", { name: "Till menu" }).click();
+  await page.getByRole("menuitem", { name: "Switch cashier" }).click();
+  await expect(page.getByRole("heading", { name: "Enter your PIN" })).toBeVisible();
+
+  await page.context().setOffline(true);
+  await page.reload();
+  await expect(page.getByText(/This till is offline/)).toBeVisible();
+  await enterPin("2580");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Offline — still selling")).toBeVisible();
+  await sellTuskerOffline();
+
+  // A reload forgets the PIN but keeps the sale and the cashier.
+  await page.reload();
+  await expect(page.getByText(/1 sale waiting to send/)).toBeVisible();
+
+  await page.context().setOffline(false);
+  await expect(page.getByRole("heading", { name: "Enter your PIN" })).toBeVisible({ timeout: 30_000 });
+  const sent = page.waitForResponse((r) => r.url().endsWith("/sales/till/sales") && r.request().method() === "POST");
+  await enterPin("2580");
+  await page.keyboard.press("Enter");
+  expect((await sent).status()).toBe(201);
+  await expect(page.getByText("Cart is empty")).toBeVisible();
+});
+
+/** A cash sale without a connection; returns the provisional receipt number. */
+async function sellTuskerOffline(): Promise<string> {
+  await addToCart("Tusker", "TUS-500");
+  const tender = await startPayment();
+  await tender.getByText("Cash", { exact: true }).click();
+  await tender.getByLabel("Cash received (KES)").fill("250");
+  await tender.getByRole("button", { name: "Complete sale" }).click();
+  const done = page.getByRole("dialog", { name: /Sale OFFLINE-.* complete/ });
+  await expect(done).toBeVisible();
+  const number = /OFFLINE-\S+/.exec((await done.textContent()) ?? "")?.[0] ?? "";
+  await done.getByRole("button", { name: /Next customer/ }).click();
+  return number;
+}

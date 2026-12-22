@@ -7,7 +7,8 @@ import type { Shift, TillSnapshot } from "@/types/till";
 export const salesApi = {
   // Till shift (signed-in cashier on a paired till)
   currentShift: () => api.get<Shift | null>(U.currentShift),
-  startShift: (openingFloatCents?: number) => api.post<Shift>(U.shifts, openingFloatCents == null ? {} : { openingFloatCents }),
+  /** `offlineSince`: when the cashier signed in while the till was offline, so the shift covers their offline sales. */
+  startShift: (openingFloatCents?: number, offlineSince?: string) => api.post<Shift>(U.shifts, { openingFloatCents, offlineSince }, TILL_TIMEOUT_MS),
   /** Blind close; with `denominations` (cents => pieces) the server adds up the count itself. */
   closeShift: (id: number, countedCashCents: number, note: string | null, denominations?: Record<string, number>) =>
     api.post<Shift>(U.closeShift(id), { countedCashCents, note, denominations }),

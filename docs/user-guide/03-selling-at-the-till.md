@@ -160,7 +160,7 @@ The till shows the change to give in large figures, and the receipt. Two receipt
 
 Each copy is its own print job, so the printer cuts between them. The cashier does not choose how many receipts to print. Both carry the shop's name as a faint watermark, so a photocopy or a fake stands out.
 
-Ten seconds later the cashier is **signed out** and the till goes back to *Enter your PIN*; the shift stays open, and the next sale starts with the cashier's PIN. Tap **Done · sign out (3)** to sign out straight away, or **Share receipt (2)** to send the customer a link (this gives you a minute before the sign-out). If the till is offline it does not sign out, because signing in again needs the server: tap **Next customer** instead.
+Ten seconds later the cashier is **signed out** and the till goes back to *Enter your PIN*; the shift stays open, and the next sale starts with the cashier's PIN. Tap **Done · sign out (3)** to sign out straight away, or **Share receipt (2)** to send the customer a link (this gives you a minute before the sign-out). If the till is offline it does not sign out: tap **Next customer** instead.
 
 To print a lost receipt again, use **Return / reprint** in the till menu (chapter 4).
 
@@ -194,7 +194,10 @@ The till keeps selling. A yellow banner says *Offline — still selling*. The sa
 
 - **Cash** and **card** work as usual.
 - **M-PESA:** ask the customer to pay to the till number, check the amount on their message, and type the M-PESA code from it. The code is checked with Safaricom when the connection is back; a manager is told if it cannot be confirmed.
+- **Signing in:** your PIN works without internet if you signed in on this till in the last 7 days. Someone new to the till, or whose PIN was just changed, must wait for the connection.
 - Returns, M-PESA payment requests, manager approvals and ending the shift wait for the connection.
+
+When the connection is back the till may ask for your PIN once more. Enter it, so your offline sales can be sent.
 
 Offline sales are saved on the till and sent by themselves when the connection is back. Do not close the browser or switch the computer off until the banner says they have been sent.
 

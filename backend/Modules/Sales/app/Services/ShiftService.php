@@ -2,6 +2,7 @@
 
 namespace Modules\Sales\Services;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -279,17 +280,18 @@ class ShiftService
     }
 
     /**
-     * Opens a shift, or resumes the cashier's own open shift on this till.
+     * Opens a shift, or resumes the cashier's own open shift on this till. A cashier who signed in while
+     * the till was offline sends when that was, so their offline sales fall inside the shift.
      *
      * @return array{shift: Shift, resumed: bool}
      */
-    public function start(Till $till, User $user, int $openingFloatCents): array
+    public function start(Till $till, User $user, int $openingFloatCents, ?string $offlineSince = null): array
     {
         if (! $user->can(Permissions::SALES_SELL)) {
             throw new AuthorizationException;
         }
 
-        return DB::transaction(function () use ($till, $user, $openingFloatCents) {
+        return DB::transaction(function () use ($till, $user, $openingFloatCents, $offlineSince) {
             // Lock the till row so two cashiers cannot open it at the same moment.
             Till::query()->whereKey($till->id)->lockForUpdate()->first();
 
@@ -317,14 +319,29 @@ class ShiftService
                 'till_id' => $till->id,
                 'user_id' => $user->id,
                 'opening_float_cents' => $openingFloatCents,
-                'opened_at' => now(),
+                'opened_at' => $this->openedAt($till, $offlineSince),
             ]);
 
-            $this->audit->log('sales.shift.opened', $shift, after: ['opening_float_cents' => $openingFloatCents],
+            $this->audit->log('sales.shift.opened', $shift, after: ['opening_float_cents' => $openingFloatCents, ...($offlineSince ? ['opened_offline' => true] : [])],
                 userId: $user->id, branchId: $till->branch_id, reference: "till:{$till->id}");
 
             return ['shift' => $shift->load('user'), 'resumed' => false];
         });
+    }
+
+    /** Never in the future, older than offline sales may be, or before the till's last shift ended. */
+    private function openedAt(Till $till, ?string $offlineSince): CarbonImmutable
+    {
+        $now = CarbonImmutable::now();
+        if ($offlineSince === null) {
+            return $now;
+        }
+
+        $at = CarbonImmutable::parse($offlineSince)->setTimezone(config('app.timezone'))
+            ->max($now->subHours((int) config('sales.offline_max_hours', 72)));
+        $lastClosed = Shift::query()->where('till_id', $till->id)->max('closed_at');
+
+        return ($lastClosed ? $at->max(CarbonImmutable::parse($lastClosed)) : $at)->min($now);
     }
 
     /**

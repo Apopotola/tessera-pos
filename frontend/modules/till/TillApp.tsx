@@ -8,8 +8,9 @@ import { useApiQuery } from "@/hooks/useApiQuery";
 import PinScreen from "@/modules/till/components/PinScreen";
 import SellScreen from "@/modules/till/components/SellScreen";
 import TillSetup from "@/modules/till/components/TillSetup";
+import { endOldSession, rememberOpenShift, signInAgain } from "@/modules/till/offline/offlineSignIn";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { restoreOfflineSession } from "@/store/slices/authSlice";
+import { restoreOfflineSession, sessionExpired, userUpdated } from "@/store/slices/authSlice";
 import type { AuthUser } from "@/types/auth";
 import type { Shift, TillContext } from "@/types/till";
 import { offlineDelete, offlineGet, offlineSet } from "@/utils/offlineStore";
@@ -28,6 +29,11 @@ export default function TillApp() {
   const dispatch = useAppDispatch();
   // Last working session on this device, used when the till starts without a connection.
   const [savedSession, setSavedSession] = useState<SavedSession | null | undefined>(undefined);
+
+  // The till's details, so the PIN screen opens without a connection too.
+  const [savedContext, setSavedContext] = useState<TillContext | null>(null);
+  // Signed in with a PIN checked on this device: no server session yet (see offlineSignIn).
+  const [signedInOffline, setSignedInOffline] = useState(false);
 
   // Production only: lets the till screen open without a connection (see public/sw.js).
   useEffect(() => {
@@ -54,11 +60,13 @@ export default function TillApp() {
   // Offline start: load the saved session once the server has proved unreachable.
   useEffect(() => {
     if (!unreachable || savedSession !== undefined) return;
-    void offlineGet<SavedSession>(SESSION_KEY).then((saved) => {
+    void Promise.all([offlineGet<SavedSession>(SESSION_KEY), offlineGet<TillContext>(CONTEXT_KEY)]).then(([saved, till]) => {
       setSavedSession(saved);
+      setSavedContext(till);
       if (saved?.shift.isOpen) {
         dispatch(restoreOfflineSession(saved.user));
         setShift(saved.shift);
+        setSignedInOffline(saved.signedInOffline ?? false);
       }
     });
   }, [unreachable, savedSession, dispatch]);
@@ -73,14 +81,42 @@ export default function TillApp() {
 
   // Save the working session so the till can resume selling offline after a reload.
   const userForSave = auth.user;
-  useEffect(() => {
-    if (context.data && shift && userForSave) {
-      void offlineSet<SavedSession>(SESSION_KEY, { context: context.data, user: userForSave, shift });
-    }
-  }, [context.data, shift, userForSave]);
   // Retries clear the error and show "loading"; keep the saved context so the selling screen
   // (and its cart) stays mounted until the server answers again.
-  const tillContext = context.data ?? savedSession?.context ?? null;
+  const tillContext = context.data ?? savedSession?.context ?? savedContext;
+  useEffect(() => {
+    if (tillContext && shift && userForSave) {
+      void offlineSet<SavedSession>(SESSION_KEY, { context: tillContext, user: userForSave, shift, signedInOffline });
+      // Shift 0 is only on this device until the server opens it.
+      if (shift.id) void rememberOpenShift(tillContext.till.id, shift);
+    }
+  }, [tillContext, shift, userForSave, signedInOffline]);
+  useEffect(() => {
+    if (context.data) void offlineSet<TillContext>(CONTEXT_KEY, context.data);
+  }, [context.data]);
+
+  // Someone signed out while the till was offline: end their session on the server once it answers.
+  const waitingForPin = Boolean(context.data) && !shift && auth.status === "unauthenticated";
+  useEffect(() => {
+    if (!waitingForPin) return;
+    void offlineDelete(SESSION_KEY);
+    void endOldSession();
+    const timer = window.setInterval(() => void endOldSession(), 15000);
+    return () => window.clearInterval(timer);
+  }, [waitingForPin]);
+
+  /** The connection is back. A cashier who signed in offline is signed in on the server before anything is sent. */
+  const reconnect = useCallback(async () => {
+    if (!signedInOffline) return "ok" as const;
+    if (!tillContext || !userForSave) return "retry" as const;
+    const again = await signInAgain(tillContext, userForSave);
+    if (again.result === "ok") {
+      dispatch(userUpdated(again.user));
+      setShift(again.shift);
+      setSignedInOffline(false);
+    }
+    return again.result;
+  }, [signedInOffline, tillContext, userForSave, dispatch]);
 
   useEffect(() => {
     if (unpaired) clearTillToken();
@@ -94,8 +130,13 @@ export default function TillApp() {
     if (auth.status === "unauthenticated") resumeChecked.current = true;
     if (resumeChecked.current || !context.data || auth.status !== "authenticated" || !userId) return;
     let active = true;
-    salesApi
-      .currentShift()
+    void endOldSession()
+      .then((signedOut) => {
+        if (!signedOut) return salesApi.currentShift();
+        // They signed out while the till was offline: ask for a PIN, do not carry on as them.
+        dispatch(sessionExpired());
+        return null;
+      })
       .then((current) => {
         if (active && current && (current.user?.id === userId || context.data?.policy.sharedTill)) setShift(current);
       })
@@ -106,7 +147,7 @@ export default function TillApp() {
     return () => {
       active = false;
     };
-  }, [context.data, auth.status, userId]);
+  }, [context.data, auth.status, userId, dispatch]);
 
   const background = { background: brand.navy, minHeight: "100vh" };
 
@@ -138,39 +179,36 @@ export default function TillApp() {
       <SellScreen
         context={tillContext}
         shift={shift}
-        onEnded={() => {
-          // Shift ended or till locked: nothing to resume offline any more.
+        signedInOffline={signedInOffline}
+        reconnect={reconnect}
+        onSignedOut={() => {
+          // Nobody is signed in: the next cashier types their PIN, online or offline.
           setShift(null);
+          setSignedInOffline(false);
           void offlineDelete(SESSION_KEY);
         }}
       />
     );
   }
 
-  if (!context.data) {
-    // Offline with no open shift saved: signing in needs the server.
-    return (
-      <Center style={{ ...background, color: "white", flexDirection: "column", gap: 12, padding: 24, textAlign: "center" }}>
-        <Text c="white" fw={700}>
-          This till is offline.
-        </Text>
-        <Text c="gray.4" size="sm" maw={420}>
-          Signing in needs the connection. A cashier who was already on the till when the connection dropped can keep selling.
-        </Text>
-        <Button variant="white" onClick={context.reload}>
-          Try again
-        </Button>
-      </Center>
-    );
-  }
-
-  return <PinScreen context={context.data} onShiftStarted={setShift} />;
+  return (
+    <PinScreen
+      context={tillContext}
+      offline={!context.data}
+      onShiftStarted={(started, offline) => {
+        setSignedInOffline(offline);
+        setShift(started);
+      }}
+    />
+  );
 }
 
 const SESSION_KEY = "till-session";
+const CONTEXT_KEY = "till-context";
 
 interface SavedSession {
   context: TillContext;
   user: AuthUser;
   shift: Shift;
+  signedInOffline?: boolean;
 }

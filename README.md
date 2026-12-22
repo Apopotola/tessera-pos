@@ -257,7 +257,12 @@ When the connection drops the till keeps selling for **cash, card and M-PESA til
   - Safaricom's confirmation can arrive late: the till keeps the sale (*Waiting for M-PESA*) and sends it again every 2 minutes. After `SALES_OFFLINE_MPESA_WAIT_HOURS` (default 24) from the time of sale, or at once if the code is used, for another amount or for another till, the sale is recorded with the payment **unverified** and managers with `payments.reconcile` at that branch get an alert (*Offline M-PESA not confirmed*, always on). They match or chase it on *Payments → M-PESA reconciliation*. Every such sale is in the audit log (`sales.offline_mpesa.flagged`).
   - **Send without waiting** (in the *Waiting for M-PESA* box) records the sale now with the payment unverified, for example to end the shift; the manager is told the same way.
 - Offline, these wait for the connection: M-PESA payment requests and picking a customer's payment, sales on account, manager approvals (overrides, big discounts, large voids, refunds), returns, parking, locking and ending the shift. A shift cannot end while its offline sales are still sending.
-- A cashier already signed in when the connection dropped can keep selling, even after reloading the page (production builds cache the till page with `public/sw.js`). Signing in a new cashier needs the connection.
+- A cashier already signed in when the connection dropped can keep selling, even after reloading the page (production builds cache the till page with `public/sw.js`).
+- **PIN sign-in offline** (`modules/till/offline/offlineSignIn.ts`): a cashier who signed in on that till online in the last 7 days can sign in with the same PIN, and start the day's shift, without a connection.
+  - The till keeps a keyed fingerprint of the PIN, never the PIN; the key is created on the device and cannot be exported. Five wrong PINs block offline sign-in for 5 minutes. A PIN the server refuses is forgotten.
+  - A changed PIN or a deactivated user is only known to the till once it is back online: until then the old PIN still works there, for up to 7 days.
+  - Unless the till is shared, an open shift can only be resumed by its own cashier.
+  - When the connection is back the cashier is signed in on the server first, then the sales are sent, so a sale is never recorded under somebody else. After a page reload the till asks for the PIN again. A shift started offline is opened from the time of the offline sign-in (`offlineSince` on `POST /sales/shifts`), never before the till's last shift ended.
 - Offline sales older than `SALES_OFFLINE_MAX_HOURS` (default 72, REQUIRES VALIDATION against KRA/VSCU rules) are refused on sync.
 
 ## Receipt printing

@@ -14,7 +14,13 @@ export default function OfflineBanner({ offline }: { offline: OfflineTill }) {
 
   return (
     <>
-      {!offline.online && (
+      {offline.pinNeeded && (
+        <Alert color="tessera" radius="md" icon={<IconCloudUpload size={20} />} title="Connection back">
+          Finish this sale, then enter your PIN again to send the offline sales.
+        </Alert>
+      )}
+
+      {!offline.online && !offline.pinNeeded && (
         <Alert color="yellow" variant="filled" radius="md" icon={<IconCloudOff size={20} />} title="Offline — still selling">
           Cash, card and M-PESA codes typed from the customer&apos;s message (checked when the connection is back). Returns, payment requests, manager approvals and ending the shift wait for the connection.
           {offline.pendingSales > 0 && ` ${offline.pendingSales} sale${offline.pendingSales === 1 ? "" : "s"} waiting to send.`}
