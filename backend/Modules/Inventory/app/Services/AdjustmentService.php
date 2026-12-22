@@ -28,7 +28,7 @@ class AdjustmentService
     ) {}
 
     /**
-     * @param  array{locationId: int, type: string, stage?: string|null, reason: string, lines: list<array{variantId: int, quantity: int, unitCostCents?: int|null}>}  $data
+     * @param  array{locationId: int, type: string, stage?: string|null, reason?: string|null, lines: list<array{variantId: int, quantity: int, unitCostCents?: int|null}>}  $data
      * @param  bool  $systemGenerated  raised by the system (e.g. a transfer shortfall), not by a user action
      */
     public function create(array $data, User $user, bool $systemGenerated = false, ?string $sourceType = null, ?int $sourceId = null): StockAdjustment
@@ -61,7 +61,7 @@ class AdjustmentService
                 'type' => $type,
                 'stage' => $data['stage'] ?? null,
                 'status' => DocumentStatus::Pending,
-                'reason' => trim($data['reason']),
+                'reason' => trim((string) ($data['reason'] ?? '')), // optional; the column keeps '' when none is given
                 'requested_by' => $user->id,
                 'source_type' => $sourceType,
                 'source_id' => $sourceId,

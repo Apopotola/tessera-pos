@@ -10,6 +10,7 @@ import type {
   MovementFilters,
   StockCount,
   StockFilters,
+  StockBalance,
   StockLocation,
   StockOverview,
   StockRow,
@@ -26,6 +27,7 @@ export const inventoryApi = {
   overview: (branchId?: number) => api.get<StockOverview>(U.stockOverview, branchId ? { branchId } : undefined),
   movements: (filters: MovementFilters = {}) => api.get<Paginated<Movement>>(U.movements, filters),
   locations: () => api.get<StockLocation[]>(U.locations),
+  balance: (locationId: number, variantId: number) => api.get<StockBalance>(U.balance, { locationId, variantId }),
   setReorderLevel: (branchId: number, variantId: number, reorderLevel: number | null, reorderQuantity: number | null) =>
     api.put<null>(U.reorderLevels, { branchId, variantId, reorderLevel, reorderQuantity }),
 
